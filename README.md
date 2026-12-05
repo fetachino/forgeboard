@@ -43,7 +43,7 @@ A short walkthrough is available at [`docs/demo/forgeboard-demo.mp4`](docs/demo/
 
 ## Stack
 
-- Ruby 3.4.13 and Rails 8.0.5
+- Ruby 3.4.13 and Rails 8.1.4
 - PostgreSQL 16 with Active Record
 - Solid Queue for background jobs, Solid Cache for caching
 - Hotwire (Turbo + Stimulus), import maps, Tailwind CSS, Chart.js

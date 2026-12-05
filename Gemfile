@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 
 # Ruby web framework
-gem "rails", "~> 8.0.5", ">= 8.0.5.2"
+gem "rails", "~> 8.1"
 
 # Asset pipeline, JavaScript and styling
 gem "propshaft"
@@ -20,7 +20,7 @@ gem "bcrypt", "~> 3.1"
 # GitHub REST API client
 gem "faraday", "~> 2.15"
 
-# Rails 8.0's Active Support JSON integration is not compatible with json 3.x.
+# Rails' Active Support JSON integration is not compatible with json 3.x.
 gem "json", "~> 2.10"
 
 # Durable cache and background job backend (PostgreSQL backed)
