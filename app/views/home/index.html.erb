@@ -1,0 +1,191 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Forgeboard — know whether a repository is actually healthy" %>
+<% content_for :description, "Forgeboard collects GitHub evidence, scores repository health with transparent rules, records reproducibility checks, and shows its work." %>
+
+<section class="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow"><span class="eyebrow-dot"></span> Repository intelligence, with receipts</span>
+        <h1>Know whether this repo is <span class="accent">actually</span> healthy.</h1>
+        <p class="hero-lede">
+          Forgeboard reads the evidence GitHub already holds — commits, workflows, releases, docs, tests — and turns it into a transparent health score, a reproducibility check, and a history you can inspect.
+        </p>
+        <div class="hero-actions">
+          <%= link_to "Open your workspace", new_user_path, class: "btn btn-primary btn-lg" %>
+          <%= link_to "Read the methodology", methodology_path, class: "btn btn-ghost btn-lg" %>
+        </div>
+        <p class="hero-note">GitHub OAuth is optional for public repositories. No score is shown without the evidence behind it.</p>
+      </div>
+
+      <div class="hero-demo" aria-label="Illustrative scoring model">
+        <div class="hero-demo-bar">
+          <span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span>
+          <span class="hero-demo-title">forgeboard / methodology / v1.0.0</span>
+        </div>
+        <div class="hero-demo-body">
+          <div class="flex items-center justify-between gap-3">
+            <div class="demo-score-copy">
+              <strong>How a score is composed</strong>
+              <span class="tiny faint">Illustrative weighting — not a live repository score</span>
+            </div>
+            <span class="badge badge-calculated">7 categories</span>
+          </div>
+          <div class="demo-bars">
+            <% @categories.each do |category| %>
+              <div class="demo-bar-row">
+                <span><%= category[:label].sub(" activity", "").sub(" reliability", "").sub(" consistency", "") %></span>
+                <span class="score-bar tone-<%= category[:weight] >= 20 ? "good" : "positive" %>"><span style="width: <%= category[:weight] * 5 %>%"></span></span>
+                <span class="mono"><%= category[:weight] %></span>
+              </div>
+            <% end %>
+          </div>
+          <div class="demo-footer">
+            <%= render "shared/provenance_badge", source: "github" %>
+            <%= render "shared/provenance_badge", source: "forgeboard" %>
+            <%= render "shared/provenance_badge", source: "verification" %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="logo-strip">
+  <div class="container logo-strip-inner">
+    <span class="logo-strip-label">Built with</span>
+    <span class="logo-item"><span>◆</span> Ruby</span>
+    <span class="logo-item"><span>◆</span> Rails</span>
+    <span class="logo-item"><span>◆</span> PostgreSQL</span>
+    <span class="logo-item"><span>◆</span> GitHub REST API</span>
+    <span class="logo-item"><span>◆</span> Solid Queue</span>
+    <span class="logo-item"><span>◆</span> Docker</span>
+  </div>
+</div>
+
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">What it answers</div>
+      <h2>One place for the questions a repository can't answer in a README.</h2>
+      <p>Each signal is collected, attributed to its source, and scored by a rule you can read. Missing evidence is treated as missing — not as a pass.</p>
+    </div>
+
+    <div class="feature-grid">
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">◎</div>
+        <h3>Evidence-backed health score</h3>
+        <p>Seven weighted categories with deterministic rules, confidence, and coverage. Open any category to see exactly which signals produced its score.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">⧉</div>
+        <h3>Reproducibility, honestly</h3>
+        <p>Inspect container definitions, lockfiles, install steps, CI, and test commands. Isolated Docker execution is opt-in and clearly separated from inspection.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">◷</div>
+        <h3>Activity you can trace</h3>
+        <p>Commits, releases, pull requests, workflow outcomes, verification runs, and webhook deliveries in one chronological timeline.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">⇄</div>
+        <h3>Compare projects</h3>
+        <p>Put up to four repositories side by side by overall score, category score, coverage, and verification status. Differences stay visible.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">▣</div>
+        <h3>Background sync</h3>
+        <p>Jobs run in Solid Queue with retries, status tracking, and idempotent writes, so a refresh does not duplicate commits or assessments.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon" aria-hidden="true">⌁</div>
+        <h3>Signed webhooks</h3>
+        <p>HMAC-SHA256 verification, delivery deduplication, and targeted re-syncs keep a connected repository current without polling it forever.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="reproducibility" style="border-top: 1px solid var(--border); background: rgba(255,255,255,0.012);">
+  <div class="container">
+    <div class="grid grid-2" style="align-items: center; gap: 44px;">
+      <div>
+        <div class="kicker">Reproducibility, without theatre</div>
+        <h2 style="margin: 0 0 12px; font-size: 31px; letter-spacing: -0.035em;">A green check you can defend.</h2>
+        <p class="muted" style="margin: 0 0 18px; font-size: 14px;">Forgeboard separates what it <em>observed</em> from what it <em>executed</em>. Inspection alone is capped, and a failed or unavailable execution is never rounded up to a passing result.</p>
+        <div class="panel" style="margin-top: 18px;">
+          <div class="panel-body">
+            <div class="kv">
+              <dt>Inspection</dt>
+              <dd>Container definition, dependency lock, install steps, CI, test command. Capped at 60/100.</dd>
+              <dt>Execution</dt>
+              <dd>Opt-in isolated Docker run against an allowlisted public repository, with no network by default.</dd>
+              <dt>Failure</dt>
+              <dd>Failed execution caps the category at 55 and records the exact command, exit code, and redacted output.</dd>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h3 class="panel-title">Safety boundary</h3>
+          <span class="badge badge-warning ml-auto">Opt-in</span>
+        </div>
+        <div class="panel-body">
+          <ul class="small muted" style="margin: 0; padding-left: 18px; line-height: 1.9;">
+            <li>Disabled unless <span class="code-inline">FORGEBOARD_REPRO_EXECUTION=enabled</span>.</li>
+            <li>Only public repositories explicitly allowlisted by the operator.</li>
+            <li>Commands are allowlisted; shell control operators are rejected.</li>
+            <li>Containers run with no network by default, dropped capabilities, no new privileges, and CPU, memory, PID, and time limits.</li>
+            <li>Output is redacted and truncated before it is stored.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">How the score works</div>
+      <h2>Show the evidence. Then show the arithmetic.</h2>
+      <p>Forgeboard does not ask you to trust a black box. Weights, thresholds, and the exact inputs for each category are published.</p>
+    </div>
+    <div class="method-strip">
+      <div class="method-cell">
+        <span class="mono">01 / COLLECT</span>
+        <h3>Pull the source material</h3>
+        <p>GitHub metadata, trees, workflows, releases, dependency manifests, and release history are normalized into repositories, snapshots, and metrics.</p>
+      </div>
+      <div class="method-cell">
+        <span class="mono">02 / SCORE</span>
+        <h3>Apply deterministic rules</h3>
+        <p>Each category returns a score, a status, and the evidence that supports or challenges it. Unavailable categories are removed and remaining weights are renormalized.</p>
+      </div>
+      <div class="method-cell">
+        <span class="mono">03 / EXPLAIN</span>
+        <h3>Keep the receipt</h3>
+        <p>Coverage, confidence, provenance, and the methodology version travel with the assessment. Scores change only when the evidence or rules change.</p>
+      </div>
+    </div>
+    <div class="mt-4">
+      <%= link_to "Read the full methodology →", methodology_path, class: "link small" %>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container">
+    <div class="landing-cta">
+      <div>
+        <h2>Start with a repository you already care about.</h2>
+        <p>Connect GitHub for private access, or add any public repository without OAuth.</p>
+      </div>
+      <div class="flex gap-2 wrap">
+        <%= link_to "Create a workspace", new_user_path, class: "btn btn-primary" %>
+        <%= link_to "See the methodology", methodology_path, class: "btn btn-ghost" %>
+      </div>
+    </div>
+  </div>
+</section>

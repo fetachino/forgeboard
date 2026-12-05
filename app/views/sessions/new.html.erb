@@ -1,0 +1,38 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Sign in — Forgeboard" %>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <h1>Sign in to Forgeboard</h1>
+      <p>Repository health, with the evidence still attached.</p>
+    </div>
+
+    <div class="form-panel">
+      <%= form_with url: session_url, class: "form-grid" do |form| %>
+        <div class="field">
+          <%= form.label :email_address, "Email address" %>
+          <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", placeholder: "you@example.com", value: params[:email_address], class: "input" %>
+        </div>
+        <div class="field">
+          <div class="flex items-center justify-between">
+            <%= form.label :password, "Password" %>
+            <%= link_to "Forgot password?", new_password_path, class: "tiny muted" %>
+          </div>
+          <%= form.password_field :password, required: true, autocomplete: "current-password", placeholder: "Your password", maxlength: 72, class: "input" %>
+        </div>
+        <div class="form-actions">
+          <%= form.submit "Sign in", class: "btn btn-primary btn-block" %>
+        </div>
+      <% end %>
+
+      <% if Github::OauthClient.configured? %>
+        <div class="form-divider" style="margin: 17px 0;"></div>
+        <%= button_to "Continue with GitHub", github_oauth_path, method: :get, class: "btn btn-ghost btn-block" %>
+        <p class="tiny faint" style="text-align: center; margin: 9px 0 0;">GitHub is optional. Public repositories work without it.</p>
+      <% end %>
+    </div>
+
+    <p class="auth-alt">New to Forgeboard? <%= link_to "Create an account", new_user_path %></p>
+  </div>
+</div>

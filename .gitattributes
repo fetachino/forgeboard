@@ -1,0 +1,10 @@
+* text=auto
+
+*.rb   diff=ruby
+*.erb  diff=html
+*.md   diff=markdown
+*.png  binary
+*.jpg  binary
+*.gif  binary
+
+bin/*  text eol=lf

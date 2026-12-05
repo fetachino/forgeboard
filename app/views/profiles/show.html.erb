@@ -1,0 +1,125 @@
+<% content_for :title, "Profile — Forgeboard" %>
+<% content_for :breadcrumb, "Profile" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Account</div>
+    <h1 class="page-title">Profile and access</h1>
+    <p class="page-subtitle">Your account, GitHub connection, workspace memberships, and recent verification requests.</p>
+  </div>
+  <div class="page-actions"><%= link_to "← Workspace", workspace_path(current_workspace), class: "btn btn-ghost" %></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">Account details</h2></div>
+    <div class="panel-body">
+      <%= form_with model: @user, url: profile_path, method: :patch, class: "form-grid" do |form| %>
+        <% if @user.errors.any? %>
+          <div class="form-errors" role="alert"><ul style="margin: 0; padding-left: 16px;"><% @user.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul></div>
+        <% end %>
+        <div class="field">
+          <%= form.label :name, "Name" %>
+          <%= form.text_field :name, required: true, maxlength: 80, class: "input" %>
+        </div>
+        <div class="field">
+          <%= form.label :email_address, "Email address" %>
+          <%= form.email_field :email_address, required: true, class: "input" %>
+          <span class="hint">Changing this changes your sign-in address.</span>
+        </div>
+        <div class="form-actions"><%= form.submit "Save account", class: "btn btn-primary btn-sm" %></div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">Change password</h2></div>
+    <div class="panel-body">
+      <%= form_with model: @user, url: profile_path, method: :patch, class: "form-grid" do |form| %>
+        <div class="field">
+          <%= form.label :current_password, "Current password" %>
+          <%= form.password_field :current_password, autocomplete: "current-password", class: "input" %>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <%= form.label :password, "New password" %>
+            <%= form.password_field :password, autocomplete: "new-password", minlength: 10, maxlength: 72, class: "input" %>
+          </div>
+          <div class="field">
+            <%= form.label :password_confirmation, "Confirm new password" %>
+            <%= form.password_field :password_confirmation, autocomplete: "new-password", minlength: 10, maxlength: 72, class: "input" %>
+          </div>
+        </div>
+        <span class="hint">Leave blank unless you are changing it. The current password is required.</span>
+        <div class="form-actions"><%= form.submit "Update password", class: "btn btn-ghost btn-sm" %></div>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2 mt-4">
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">GitHub</h2></div>
+    <div class="panel-body">
+      <% if @user.github_connected? %>
+        <div class="flex items-center gap-2">
+          <span class="avatar"><%= user_initials(@user.github_login) %></span>
+          <div><div class="small strong mono">@<%= @user.github_login %></div><div class="tiny faint">OAuth token encrypted at rest</div></div>
+          <span class="badge badge-positive ml-auto">Connected</span>
+        </div>
+        <p class="small muted mt-3">Private repositories and authenticated API limits are available to your workspace connections.</p>
+        <%= button_to "Disconnect GitHub", disconnect_github_path, method: :delete, data: { turbo_confirm: "Disconnect GitHub?" }, class: "btn btn-danger btn-sm" %>
+      <% else %>
+        <span class="badge badge-warning">No GitHub account connected</span>
+        <p class="small muted mt-3">Public repositories work without OAuth. Connect GitHub for private repositories and authenticated rate limits.</p>
+        <% if Github::OauthClient.configured? %>
+          <%= link_to "Connect GitHub", github_oauth_path, class: "btn btn-ghost btn-sm" %>
+        <% else %>
+          <p class="tiny faint">This instance has not configured GitHub OAuth. An operator can set <span class="code-inline">GITHUB_CLIENT_ID</span> and <span class="code-inline">GITHUB_CLIENT_SECRET</span>.</p>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">Workspaces</h2></div>
+    <div class="panel-body">
+      <div class="flex" style="flex-direction: column; gap: 11px;">
+        <% @workspaces.each do |workspace| %>
+          <div class="flex items-center gap-2">
+            <span class="workspace-avatar"><%= workspace.name.first(2).upcase %></span>
+            <div style="min-width: 0;">
+              <%= link_to workspace.name, workspace_path(workspace), class: "small strong truncate" %>
+              <div class="tiny faint"><%= workspace.owner?(@user) ? "Owner" : "Member" %> · <%= workspace.repositories.count %> repositories</div>
+            </div>
+            <span class="badge ml-auto"><%= workspace.slug %></span>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-4">
+  <div class="panel-header"><h2 class="panel-title">Recent verification requests</h2></div>
+  <% if @recent_runs.any? %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Repository</th><th>Mode</th><th>Outcome</th><th>When</th><th></th></tr></thead>
+        <tbody>
+          <% @recent_runs.each do |run| %>
+            <tr>
+              <td class="small mono"><%= run.repository.full_name %></td>
+              <td><span class="badge"><%= run.mode.humanize %></span></td>
+              <td><span class="badge badge-<%= status_tone(run.outcome) %>"><%= run.outcome_label %></span></td>
+              <td class="muted-cell small"><%= relative_time(run.created_at) %></td>
+              <td class="text-right"><%= link_to "View", workspace_repository_verification_run_path(run.repository.workspace, run.repository, run), class: "btn btn-ghost btn-sm" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="empty-state" style="padding: 30px;"><p class="small muted mb-0">You have not requested any verification runs.</p></div>
+  <% end %>
+</div>

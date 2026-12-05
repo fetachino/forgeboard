@@ -1,0 +1,59 @@
+<% content_for :title, "Timeline — #{@repository.full_name}" %>
+<% content_for :breadcrumb, "Timeline" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Activity timeline</div>
+    <h1 class="page-title">What changed, in order.</h1>
+    <p class="page-subtitle">Commits, releases, pull requests, workflow conclusions, verification runs, and webhook deliveries for <%= @repository.name %>. Each entry keeps its source.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Repository", workspace_repository_path(@workspace, @repository), class: "btn btn-ghost" %>
+    <%= link_to "Health evidence", workspace_repository_health_path(@workspace, @repository), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <h2 class="panel-title">Activity</h2>
+    <span class="badge badge-neutral ml-auto"><%= @events.size %> events</span>
+  </div>
+  <div class="panel-body">
+    <% if @events.any? %>
+      <% @events.group_by { |event| event.occurred_at.to_date }.each do |date, events| %>
+        <div class="flex items-center gap-3 mb-3" style="margin-top: 6px;">
+          <span class="sidebar-label" style="padding: 0;"><%= date == Date.current ? "Today" : format_date(date) %></span>
+          <span style="height: 1px; background: var(--border); flex: 1;"></span>
+        </div>
+        <div class="timeline">
+          <% events.each do |event| %>
+            <div class="timeline-item">
+              <span class="timeline-dot <%= event.provenance %>"></span>
+              <div class="timeline-date"><%= format_timestamp(event.occurred_at) %></div>
+              <div class="timeline-title">
+                <% if event.url.present? %>
+                  <%= link_to event.title, event.url, target: "_blank", rel: "noreferrer" %> <span class="faint">↗</span>
+                <% else %>
+                  <%= event.title %>
+                <% end %>
+              </div>
+              <div class="timeline-detail"><%= event.detail %></div>
+              <div class="timeline-meta">
+                <span class="badge badge-<%= status_tone(event.status) %>"><%= event.kind.to_s.humanize %></span>
+                <% if event.status.present? %><span class="badge"><%= event.status %></span><% end %>
+                <%= render "shared/provenance_badge", source: event.provenance %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">◷</div>
+        <h2 class="empty-title">No activity recorded yet</h2>
+        <p class="empty-text">A successful sync will populate commits, releases, pull requests, and workflow outcomes. Verification runs and webhook deliveries appear here as they happen.</p>
+        <%= button_to "Sync repository", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-primary btn-sm" %>
+      </div>
+    <% end %>
+  </div>
+</div>

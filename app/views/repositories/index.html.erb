@@ -1,0 +1,93 @@
+<% content_for :title, "Repositories — #{@workspace.name}" %>
+<% content_for :breadcrumb, "Repositories" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Workspace</div>
+    <h1 class="page-title">Repositories</h1>
+    <p class="page-subtitle">Every project in this workspace, with the latest health assessment and its verification state.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "Compare projects", workspace_comparison_path(@workspace), class: "btn btn-ghost" %>
+    <%= link_to "+ Add repository", new_workspace_repository_path(@workspace), class: "btn btn-primary" %>
+  </div>
+</div>
+
+<% if @repositories.empty? %>
+  <div class="panel">
+    <div class="empty-state">
+      <div class="empty-icon" aria-hidden="true">⌘</div>
+      <h2 class="empty-title">No repositories connected</h2>
+      <p class="empty-text">Add a public repository by <span class="code-inline">owner/name</span>, or connect GitHub from your profile for private repositories.</p>
+      <%= link_to "Add a repository", new_workspace_repository_path(@workspace), class: "btn btn-primary" %>
+    </div>
+  </div>
+<% else %>
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><%= @repositories.size %> connected</h2>
+      <span class="badge badge-neutral ml-auto">Scores update after each sync</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Repository</th>
+            <th>Health</th>
+            <th>Status</th>
+            <th>Coverage</th>
+            <th>Verification</th>
+            <th>Last sync</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @repositories.each do |repository| %>
+            <% assessment = @assessments[repository.id] %>
+            <% verified_run = repository.latest_verified_run %>
+            <tr>
+              <td>
+                <%= link_to workspace_repository_path(@workspace, repository), class: "strong" do %>
+                  <%= repository.name %>
+                <% end %>
+                <div class="tiny faint mono"><%= repository.full_name %></div>
+              </td>
+              <td>
+                <div class="score-inline">
+                  <span class="mono score-number-sm"><%= assessment&.overall_score || "—" %></span>
+                  <span class="score-bar tone-<%= score_tone(assessment&.overall_score) %>">
+                    <span style="width: <%= assessment&.overall_score || 0 %>%"></span>
+                  </span>
+                  <span class="badge badge-<%= score_tone(assessment&.overall_score) %>"><%= assessment&.grade || "—" %></span>
+                </div>
+              </td>
+              <td><span class="badge badge-<%= status_tone(assessment&.status) %>"><%= assessment ? score_label(assessment.overall_score) : "Pending" %></span></td>
+              <td class="mono small"><%= assessment ? "#{assessment.coverage}%" : "—" %></td>
+              <td>
+                <% if verified_run %>
+                  <span class="badge badge-verified">Executed</span>
+                <% elsif repository.latest_verification_run %>
+                  <span class="badge badge-<%= status_tone(repository.latest_verification_run.outcome) %>"><%= verification_outcome_label(repository.latest_verification_run.outcome) %></span>
+                <% else %>
+                  <span class="badge badge-neutral">Not run</span>
+                <% end %>
+              </td>
+              <td class="muted-cell small">
+                <% if repository.sync_in_progress? %>
+                  <span class="badge badge-warning"><span class="status-dot live"></span> Syncing</span>
+                <% elsif repository.sync_failed? %>
+                  <span class="badge badge-danger">Failed</span>
+                <% else %>
+                  <%= repository.synced_at ? relative_time(repository.synced_at) : "Never" %>
+                <% end %>
+              </td>
+              <td class="text-right">
+                <%= link_to "Open", workspace_repository_path(@workspace, repository), class: "btn btn-ghost btn-sm" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>

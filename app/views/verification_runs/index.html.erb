@@ -1,0 +1,110 @@
+<% content_for :title, "Verification — #{@repository.full_name}" %>
+<% content_for :breadcrumb, "Verification" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Reproducibility</div>
+    <h1 class="page-title">Verification history</h1>
+    <p class="page-subtitle">Inspection checks whether the ingredients for a rebuild exist. Isolated execution is a separate, opt-in action with a hard safety boundary.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Repository", workspace_repository_path(@workspace, @repository), class: "btn btn-ghost" %>
+    <%= link_to "Health evidence", workspace_repository_health_path(@workspace, @repository), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="grid grid-sidebar">
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Runs</h2>
+        <span class="badge badge-neutral ml-auto"><%= @runs.size %> most recent</span>
+      </div>
+      <% if @runs.any? %>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Run</th><th>Mode</th><th>Status</th><th>Outcome</th><th>Checks</th><th>When</th><th></th></tr></thead>
+            <tbody>
+              <% @runs.each do |run| %>
+                <tr>
+                  <td><strong class="mono">#<%= run.id %></strong><div class="tiny faint"><%= run.initiated_by&.display_name || "System" %></div></td>
+                  <td><span class="badge"><%= run.mode.humanize %></span></td>
+                  <td><span class="badge badge-<%= status_tone(run.status) %>"><%= run.status_label %></span></td>
+                  <td><span class="badge badge-<%= status_tone(run.outcome) %>"><%= run.outcome_label %></span></td>
+                  <td class="mono tiny"><%= run.checks_passed %>✓ <%= run.checks_failed %>✗ <%= run.checks_unavailable %>?</td>
+                  <td class="muted-cell small"><%= run.finished_at ? relative_time(run.finished_at) : relative_time(run.created_at) %></td>
+                  <td class="text-right"><%= link_to "View", workspace_repository_verification_run_path(@workspace, @repository, run), class: "btn btn-ghost btn-sm" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% else %>
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">⧉</div>
+          <h2 class="empty-title">No verification runs</h2>
+          <p class="empty-text">Start with inspection. It is safe, needs no commands, and records exactly what was found. Isolated execution is only available when the operator enables it.</p>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <aside>
+    <div class="form-panel">
+      <h2 class="panel-title mb-1">New verification</h2>
+      <p class="tiny faint mb-4">Inspection runs immediately. Isolated execution runs only when the server policy permits it.</p>
+
+      <%= form_with model: @run, url: workspace_repository_verification_runs_path(@workspace, @repository), class: "form-grid", data: { controller: "verification-mode" } do |form| %>
+        <% if @run.errors.any? %>
+          <div class="form-errors" role="alert">
+            <ul style="margin: 0; padding-left: 16px;"><% @run.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+          </div>
+        <% end %>
+
+        <div class="field">
+          <%= form.label :mode, "Mode" %>
+          <%= form.select :mode, options_for_select([["Inspection only", "inspection"], ["Isolated Docker execution", "isolated_execution"]], @run.mode), {}, class: "select", data: { action: "change->verification-mode#toggle", "verification-mode-target": "mode" } %>
+        </div>
+
+        <div data-verification-mode-target="execution" hidden>
+          <div class="field mb-3">
+            <%= form.label :build_command, "Build command (optional)" %>
+            <%= form.text_field :build_command, placeholder: "bundle install", class: "input mono" %>
+          </div>
+          <div class="field">
+            <%= form.label :test_command, "Test command" %>
+            <%= form.text_field :test_command, placeholder: "bundle exec rspec", class: "input mono" %>
+            <span class="hint">Required for isolated execution. Allowlisted prefixes only; shell control characters are rejected.</span>
+          </div>
+        </div>
+
+        <div class="alert alert-<%= @sandbox_available.available ? "info" : "warning" %>">
+          <% if @sandbox_available.available %>
+            <strong>Execution available.</strong> A hardened container will clone the default branch, run the commands with no network by default, and record the result.
+          <% else %>
+            <strong>Execution not available.</strong> <%= @sandbox_available.reason %>
+          <% end %>
+        </div>
+
+        <div class="form-actions">
+          <%= form.submit "Queue verification", class: "btn btn-primary btn-block" %>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">Safety boundary</h2></div>
+      <div class="panel-body">
+        <ul class="tiny muted" style="margin: 0; padding-left: 16px; line-height: 1.8;">
+          <li>Public repository only</li>
+          <li>Repository must be explicitly allowlisted</li>
+          <li>CLI commands are allowlisted; no shell chaining</li>
+          <li>No network by default, all capabilities dropped</li>
+          <li>CPU, memory, PID, and time limits</li>
+          <li>Output is redacted and truncated</li>
+        </ul>
+        <%= link_to "Read the methodology →", methodology_path, class: "link small" %>
+      </div>
+    </div>
+  </aside>
+</div>

@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+!/.env.example
+log/*
+tmp/*
+!tmp/pids/.keep
+node_modules
+coverage
+spec/tmp
+docs/screenshots
+*.log
+.DS_Store
+config/master.key
+config/credentials/*.key

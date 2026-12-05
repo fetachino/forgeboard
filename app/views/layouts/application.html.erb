@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= content_for(:title) || "Forgeboard — repository intelligence" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="description" content="<%= content_for(:description) || "Forgeboard turns GitHub evidence into a transparent health score, reproducibility checks, and a verification history." %>">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= yield :head %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <%= stylesheet_link_tag "tailwind", "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <%= render "shared/flash" %>
+
+    <% if content_for?(:full_width) || current_user.nil? %>
+      <div class="marketing-shell">
+        <header class="site-header">
+          <div class="site-header-inner">
+            <%= link_to root_path, class: "brand", aria: { label: "Forgeboard home" } do %>
+              <span class="brand-mark" aria-hidden="true">FB</span>
+              <span class="brand-text">forgeboard</span>
+            <% end %>
+
+            <nav class="site-nav" aria-label="Primary">
+              <%= link_to "Product", root_path(anchor: "features"), class: "nav-link" %>
+              <%= link_to "Methodology", methodology_path, class: nav_link_class(nav_active?("home", "methodology")) %>
+              <%= link_to "Reproducibility", root_path(anchor: "reproducibility"), class: "nav-link" %>
+            </nav>
+
+            <div class="site-header-actions">
+              <% if current_user %>
+                <%= link_to "Dashboard", workspace_path(current_workspace), class: "btn btn-primary btn-sm" %>
+                <%= link_to current_user.display_name, profile_path, class: "badge" %>
+              <% else %>
+                <%= link_to "Sign in", new_session_path, class: "btn btn-ghost btn-sm" %>
+                <%= link_to "Start free", new_user_path, class: "btn btn-primary btn-sm" %>
+              <% end %>
+            </div>
+          </div>
+        </header>
+
+        <main id="main" class="marketing-main">
+          <%= yield %>
+        </main>
+
+        <footer class="site-footer">
+          <div class="container site-footer-inner">
+            <span class="brand-text" style="font-size: 13px;">forgeboard</span>
+            <span>Evidence-backed repository intelligence.</span>
+            <div class="spacer"></div>
+            <div class="footer-links">
+              <%= link_to "Methodology", methodology_path %>
+              <a href="https://github.com/fetachino/forgeboard" rel="noreferrer">GitHub</a>
+              <span>MIT licensed</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    <% else %>
+      <div class="app-shell">
+        <aside class="sidebar" aria-label="Workspace navigation">
+          <%= link_to root_path, class: "brand" do %>
+            <span class="brand-mark" aria-hidden="true">FB</span>
+            <span class="brand-text">forgeboard</span>
+          <% end %>
+
+          <% if current_workspace %>
+            <div class="sidebar-workspace">
+              <div class="sidebar-label">Current workspace</div>
+              <details class="workspace-switcher">
+                <summary>
+                  <span class="workspace-avatar"><%= current_workspace.name.first(2).upcase %></span>
+                  <span class="truncate"><%= current_workspace.name %></span>
+                  <span class="ml-auto faint" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="workspace-menu">
+                  <% current_user.workspaces.order(:created_at).each do |workspace| %>
+                    <%= link_to workspace.name, workspace_path(workspace) %>
+                  <% end %>
+                </div>
+              </details>
+            </div>
+
+            <% repositories_active = %w[repositories health_assessments timelines verification_runs comparisons].include?(controller_name) %>
+            <div class="sidebar-section">
+              <div class="sidebar-label">Workspace</div>
+              <nav class="sidebar-nav" aria-label="Workspace">
+                <%= link_to workspace_path(current_workspace), class: nav_link_class(nav_active?("workspaces")) do %>
+                  <span class="nav-icon" aria-hidden="true">◫</span> Overview
+                <% end %>
+                <%= link_to workspace_repositories_path(current_workspace), class: nav_link_class(repositories_active) do %>
+                  <span class="nav-icon" aria-hidden="true">⌘</span> Repositories
+                  <span class="ml-auto badge badge-neutral"><%= current_workspace.repositories.count %></span>
+                <% end %>
+                <%= link_to workspace_comparison_path(current_workspace), class: nav_link_class(nav_active?("comparisons")) do %>
+                  <span class="nav-icon" aria-hidden="true">⇄</span> Compare
+                <% end %>
+              </nav>
+            </div>
+
+            <div class="sidebar-section">
+              <div class="sidebar-label">Instance</div>
+              <nav class="sidebar-nav" aria-label="Instance">
+                <%= link_to methodology_path, class: nav_link_class(nav_active?("home", "methodology")) do %>
+                  <span class="nav-icon" aria-hidden="true">◎</span> Methodology
+                <% end %>
+                <%= link_to workspace_settings_path(current_workspace), class: nav_link_class(nav_active?("workspace_settings")) do %>
+                  <span class="nav-icon" aria-hidden="true">⚙</span> Settings
+                <% end %>
+              </nav>
+            </div>
+          <% end %>
+
+          <div class="sidebar-footer">
+            <div class="sidebar-user">
+              <span class="avatar"><%= user_initials(current_user.display_name) %></span>
+              <div class="sidebar-user-meta">
+                <div class="sidebar-user-name"><%= current_user.display_name %></div>
+                <div class="sidebar-user-sub"><%= current_user.github_connected? ? "@#{current_user.github_login}" : "GitHub not connected" %></div>
+              </div>
+              <%= link_to "↗", profile_path, class: "faint ml-auto", aria: { label: "Profile and settings" } %>
+            </div>
+            <%= button_to "Sign out", session_path, method: :delete, class: "btn btn-ghost btn-sm btn-block" %>
+          </div>
+        </aside>
+
+        <div class="main-area">
+          <header class="topbar">
+            <details class="mobile-menu">
+              <summary class="btn btn-ghost btn-sm" aria-label="Open menu">☰</summary>
+              <div class="workspace-menu" style="left: 0; right: auto; min-width: 220px;">
+                <%= link_to "Overview", workspace_path(current_workspace) %>
+                <%= link_to "Repositories", workspace_repositories_path(current_workspace) %>
+                <%= link_to "Compare", workspace_comparison_path(current_workspace) %>
+                <%= link_to "Methodology", methodology_path %>
+                <%= link_to "Settings", workspace_settings_path(current_workspace) %>
+              </div>
+            </details>
+
+            <nav class="breadcrumbs" aria-label="Breadcrumb">
+              <%= link_to "Workspace", workspace_path(current_workspace) %>
+              <span class="sep">/</span>
+              <span class="current"><%= content_for(:breadcrumb) || content_for(:page_title) || controller_name.humanize %></span>
+            </nav>
+
+            <div class="topbar-actions">
+              <%= yield :topbar_actions %>
+              <%= link_to profile_path, class: "avatar", aria: { label: "Profile" } do %>
+                <%= user_initials(current_user.display_name) %>
+              <% end %>
+            </div>
+          </header>
+
+          <main id="main" class="page-body">
+            <%= yield %>
+          </main>
+        </div>
+      </div>
+    <% end %>
+  </body>
+</html>

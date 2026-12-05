@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: forgeboard
+          POSTGRES_PASSWORD: forgeboard
+          POSTGRES_DB: forgeboard_test
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://forgeboard:forgeboard@localhost:5432/forgeboard_test
+      SECRET_KEY_BASE: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+      - name: Prepare database
+        run: bin/rails db:prepare
+      - name: Run tests
+        run: bundle exec rspec
+      - name: RuboCop
+        run: bundle exec rubocop
+      - name: Brakeman
+        run: bundle exec brakeman --no-pager
+      - name: Dependency audit
+        run: |
+          gem install bundler-audit --no-document
+          bundle-audit check --update
+      - name: Importmap audit
+        run: bin/importmap audit
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build -t forgeboard:ci .

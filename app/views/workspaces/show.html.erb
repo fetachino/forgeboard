@@ -1,0 +1,175 @@
+<% content_for :title, "#{@workspace.name} — Forgeboard" %>
+<% content_for :breadcrumb, "Overview" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Workspace overview</div>
+    <h1 class="page-title"><%= @workspace.name %></h1>
+    <p class="page-subtitle">Evidence collected from GitHub, scored by a published methodology, with verification kept separate.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "Compare", workspace_comparison_path(@workspace), class: "btn btn-ghost" %>
+    <%= link_to "Settings", workspace_settings_path(@workspace), class: "btn btn-ghost" %>
+    <%= link_to "+ Add repository", new_workspace_repository_path(@workspace), class: "btn btn-primary" %>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat">
+    <div class="stat-label">Average health</div>
+    <div class="stat-value tone-<%= score_tone(@average_score) %>"><%= @average_score || "—" %><span class="unit">/ 100</span></div>
+    <div class="stat-meta"><%= @assessments.any? ? "Across #{@assessments.size} scored #{'repository'.pluralize(@assessments.size)}" : "No assessments yet" %></div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Repositories</div>
+    <div class="stat-value"><%= @repositories.size %></div>
+    <div class="stat-meta"><%= @repositories.count(&:archived) %> archived · <%= @repositories.count { |repository| repository.sync_failed? } %> sync failures</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Execution verified</div>
+    <div class="stat-value"><%= @verified_count %><span class="unit">/ <%= @repositories.size %></span></div>
+    <div class="stat-meta">Isolated verification, not just inspection</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Needs attention</div>
+    <div class="stat-value"><%= @attention_repositories.size %></div>
+    <div class="stat-meta">Unscored or below 70</div>
+  </div>
+</div>
+
+<% if @repositories.empty? %>
+  <div class="panel mt-4">
+    <div class="empty-state">
+      <div class="empty-icon" aria-hidden="true">⌘</div>
+      <h2 class="empty-title">Connect the first repository</h2>
+      <p class="empty-text">Add any public GitHub repository by its <span class="code-inline">owner/name</span>. Forgeboard will fetch metadata, commits, releases, workflows, and file signals, then compute an evidence-backed assessment.</p>
+      <%= link_to "Add a repository", new_workspace_repository_path(@workspace), class: "btn btn-primary" %>
+    </div>
+  </div>
+<% else %>
+  <div class="grid grid-sidebar mt-4">
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Repositories</h2>
+            <p class="panel-subtitle">Sorted by name. Open a repository for its full evidence and verification history.</p>
+          </div>
+          <div class="panel-actions">
+            <%= link_to "View all", workspace_repositories_path(@workspace), class: "btn btn-ghost btn-sm" %>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="repo-grid">
+            <% @repositories.first(4).each do |repository| %>
+              <%= render "shared/repository_card", repository: repository, assessment: @assessments[repository.id] %>
+            <% end %>
+          </div>
+          <% if @repositories.size > 4 %>
+            <div class="mt-3 text-right">
+              <%= link_to "All #{@repositories.size} repositories →", workspace_repositories_path(@workspace), class: "link small" %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Recent activity</h2>
+          <span class="badge badge-github ml-auto">From GitHub</span>
+        </div>
+        <div class="panel-body">
+          <% if @recent_events.any? %>
+            <div class="timeline">
+              <% @recent_events.each do |event| %>
+                <div class="timeline-item">
+                  <span class="timeline-dot <%= event[:provenance] %>"></span>
+                  <div class="timeline-date"><%= format_timestamp(event[:at]) %></div>
+                  <div class="timeline-title">
+                    <% if event[:url].present? %>
+                      <%= link_to event[:title], event[:url], target: "_blank", rel: "noreferrer" %>
+                    <% else %>
+                      <%= event[:title] %>
+                    <% end %>
+                  </div>
+                  <div class="timeline-detail"><%= event[:detail] %></div>
+                  <div class="timeline-meta"><%= render "shared/provenance_badge", source: event[:provenance] %></div>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <div class="empty-state" style="padding: 24px;">
+              <p class="muted small mb-0">No commits, releases, or verification runs recorded yet. A sync will populate this feed.</p>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Health summary</h2>
+          <%= link_to "Methodology", methodology_path, class: "tiny muted ml-auto" %>
+        </div>
+        <div class="panel-body">
+          <% if @assessments.any? %>
+            <% all_categories = @assessments.values.flat_map { |assessment| assessment.categories.to_a } %>
+            <% average_categories = Health::Methodology::CATEGORIES.first(5).map do |category| %>
+              <% values = all_categories.select { |item| item["key"] == category[:key] && item["score"].present? }.map { |item| item["score"].to_f } %>
+              <% [category, values.any? ? (values.sum / values.size).round : nil] %>
+            <% end %>
+            <div class="flex" style="flex-direction: column; gap: 12px;">
+              <% average_categories.each do |category, score| %>
+                <div>
+                  <div class="flex items-center justify-between" style="margin-bottom: 5px;">
+                    <span class="small"><%= category[:label] %></span>
+                    <span class="mono tiny"><%= score || "—" %></span>
+                  </div>
+                  <div class="score-bar tone-<%= score_tone(score) %>"><span style="width: <%= score || 0 %>%"></span></div>
+                </div>
+              <% end %>
+            </div>
+            <div class="divider"></div>
+            <p class="tiny faint" style="margin: 0;">Averages only include categories with a numeric score. Unavailable categories stay unavailable.</p>
+          <% else %>
+            <p class="muted small mb-0">No scored assessments yet. Add a repository and let the first sync finish.</p>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header"><h2 class="panel-title">Needs attention</h2></div>
+        <div class="panel-body">
+          <% if @attention_repositories.any? %>
+            <div class="flex" style="flex-direction: column; gap: 11px;">
+              <% @attention_repositories.first(5).each do |repository| %>
+                <% assessment = @assessments[repository.id] %>
+                <div class="flex items-center gap-2">
+                  <div style="min-width: 0;">
+                    <%= link_to repository.name, workspace_repository_path(@workspace, repository), class: "small strong truncate" %>
+                    <div class="tiny faint"><%= assessment ? "#{assessment.overall_score}/100 · #{assessment.grade}" : "Not analyzed" %></div>
+                  </div>
+                  <span class="badge badge-<%= score_tone(assessment&.overall_score) %> ml-auto"><%= assessment ? score_label(assessment.overall_score) : "Pending" %></span>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="muted small mb-0">No repository is currently below the attention threshold.</p>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header"><h2 class="panel-title">Provenance</h2></div>
+        <div class="panel-body">
+          <div class="flex" style="flex-direction: column; gap: 9px;">
+            <div><%= render "shared/provenance_badge", source: "github" %><p class="tiny faint mb-0 mt-1">Observed directly from GitHub's API or a verified webhook.</p></div>
+            <div><%= render "shared/provenance_badge", source: "forgeboard" %><p class="tiny faint mb-0 mt-1">Derived by a deterministic Forgeboard rule.</p></div>
+            <div><%= render "shared/provenance_badge", source: "verification" %><p class="tiny faint mb-0 mt-1">Produced by an isolated verification run.</p></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+<% end %>

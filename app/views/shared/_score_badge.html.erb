@@ -1,0 +1,5 @@
+<% score = local_assigns[:score] %>
+<span class="badge badge-<%= score_tone(score) %>">
+  <span class="badge-dot"></span>
+  <%= score.nil? ? "Not scored" : "#{score}/100 · #{score_label(score)}" %>
+</span>

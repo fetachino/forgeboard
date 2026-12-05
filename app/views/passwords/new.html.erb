@@ -1,0 +1,25 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Reset your password — Forgeboard" %>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <h1>Reset your password</h1>
+      <p>If the address matches an account, we will email a reset link.</p>
+    </div>
+    <div class="form-panel">
+      <%= form_with url: passwords_path, class: "form-grid" do |form| %>
+        <div class="field">
+          <%= form.label :email_address, "Email address" %>
+          <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username", placeholder: "you@example.com", value: params[:email_address], class: "input" %>
+        </div>
+        <div class="form-actions">
+          <%= form.submit "Email reset instructions", class: "btn btn-primary btn-block" %>
+        </div>
+      <% end %>
+      <div class="auth-links mt-3">
+        <%= link_to "← Back to sign in", new_session_path %>
+      </div>
+    </div>
+  </div>
+</div>

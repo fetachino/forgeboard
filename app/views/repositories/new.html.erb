@@ -1,0 +1,67 @@
+<% content_for :title, "Add repository — #{@workspace.name}" %>
+<% content_for :breadcrumb, "Add repository" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Connect evidence</div>
+    <h1 class="page-title">Add a repository</h1>
+    <p class="page-subtitle">Use the GitHub <span class="code-inline">owner/name</span>. Forgeboard fetches the public evidence, runs the first sync in the background, and scores it when the snapshot is ready.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Back to repositories", workspace_repositories_path(@workspace), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="grid grid-sidebar">
+  <div class="form-panel">
+    <%= form_with model: @repository, url: workspace_repositories_path(@workspace), class: "form-grid" do |form| %>
+      <% if @connection_error.present? %>
+        <div class="form-errors" role="alert"><strong>Could not add repository.</strong><br><%= @connection_error %></div>
+      <% end %>
+      <% if @repository.errors.any? %>
+        <div class="form-errors" role="alert">
+          <strong>Check the repository name.</strong>
+          <ul><% @repository.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+        </div>
+      <% end %>
+
+      <div class="field">
+        <%= form.label :full_name, "GitHub repository" %>
+        <%= form.text_field :full_name, required: true, autofocus: true, autocomplete: "off", placeholder: "owner/name", class: "input mono", value: @repository.full_name %>
+        <span class="hint">Public repositories work without GitHub OAuth. Private repositories require a connected GitHub account with access.</span>
+      </div>
+
+      <div class="form-actions">
+        <%= form.submit "Add and sync", class: "btn btn-primary" %>
+        <%= link_to "Cancel", workspace_repositories_path(@workspace), class: "btn btn-ghost" %>
+      </div>
+    <% end %>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <div class="panel-header"><h2 class="panel-title">What happens next</h2></div>
+      <div class="panel-body">
+        <ol class="small muted" style="margin: 0; padding-left: 18px; line-height: 1.9;">
+          <li>Forgeboard verifies the repository exists and that you can access it.</li>
+          <li>A queued sync fetches metadata, commits, releases, workflow runs, the file tree, docs signals, and dependency evidence.</li>
+          <li>The assessment runs against the stored snapshot. The first result may take a minute.</li>
+          <li>Verification is a separate, explicit action. Inspection never claims execution.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">GitHub access</h2></div>
+      <div class="panel-body">
+        <% if Current.user.github_connected? %>
+          <p class="small muted" style="margin-top: 0;">Connected as <strong class="mono">@<%= Current.user.github_login %></strong>. Forgeboard can read private repositories this account can access.</p>
+          <span class="badge badge-positive">OAuth connected</span>
+        <% else %>
+          <p class="small muted" style="margin-top: 0;">No GitHub account is connected. Public repositories are still available; private ones need OAuth or an instance token.</p>
+          <%= link_to "Connect GitHub", github_oauth_path, class: "btn btn-ghost btn-sm" %>
+        <% end %>
+      </div>
+    </div>
+  </aside>
+</div>

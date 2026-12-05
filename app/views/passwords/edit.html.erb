@@ -1,0 +1,26 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Update your password — Forgeboard" %>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <h1>Choose a new password</h1>
+      <p>You will be signed out of this session after the reset.</p>
+    </div>
+    <div class="form-panel">
+      <%= form_with url: password_path(params[:token]), method: :put, class: "form-grid" do |form| %>
+        <div class="field">
+          <%= form.label :password, "New password" %>
+          <%= form.password_field :password, required: true, autofocus: true, autocomplete: "new-password", minlength: 10, maxlength: 72, placeholder: "10+ characters", class: "input" %>
+        </div>
+        <div class="field">
+          <%= form.label :password_confirmation, "Confirm new password" %>
+          <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", minlength: 10, maxlength: 72, placeholder: "Repeat password", class: "input" %>
+        </div>
+        <div class="form-actions">
+          <%= form.submit "Save new password", class: "btn btn-primary btn-block" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

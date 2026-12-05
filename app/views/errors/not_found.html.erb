@@ -1,0 +1,12 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Page not found — Forgeboard" %>
+<div class="error-page">
+  <div>
+    <div class="error-code">FORGEBOARD / 404</div>
+    <h1>Page not found</h1>
+    <p>The page you asked for does not exist, or you do not have access to it.</p>
+    <div class="flex gap-2" style="justify-content: center;">
+      <%= link_to "← Back to Forgeboard", root_path, class: "btn btn-primary" %>
+    </div>
+  </div>
+</div>

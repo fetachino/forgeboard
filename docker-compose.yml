@@ -1,0 +1,62 @@
+# Forgeboard local/production-like stack.
+# Copy .env.example to .env, set SECRET_KEY_BASE and POSTGRES_PASSWORD, then:
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forgeboard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forgeboard}
+      POSTGRES_DB: ${POSTGRES_DB:-forgeboard_production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-forgeboard} -d ${POSTGRES_DB:-forgeboard_production}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5432:5432"
+
+  web:
+    build:
+      context: .
+      args:
+        RUBY_VERSION: "3.4"
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RAILS_ENV: production
+      POSTGRES_HOST: db
+      RAILS_LOG_TO_STDOUT: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  worker:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RAILS_ENV: production
+      POSTGRES_HOST: db
+      RAILS_LOG_TO_STDOUT: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    command: ["./bin/jobs"]
+
+volumes:
+  postgres_data:

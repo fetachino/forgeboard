@@ -1,0 +1,40 @@
+<% assessment = local_assigns[:assessment] %>
+<%= link_to workspace_repository_path(repository.workspace, repository), class: "repo-card" do %>
+  <div class="repo-card-top">
+    <span class="repo-avatar" aria-hidden="true"><%= repository.owner_login.first(2).upcase %></span>
+    <div style="min-width: 0;">
+      <div class="repo-name"><%= repository.name %></div>
+      <div class="repo-fullname"><%= repository.full_name %></div>
+    </div>
+    <div class="repo-card-meta">
+      <% if repository.sync_in_progress? %>
+        <span class="badge badge-warning"><span class="status-dot live"></span> Syncing</span>
+      <% elsif repository.sync_failed? %>
+        <span class="badge badge-danger">Sync failed</span>
+      <% elsif repository.archived %>
+        <span class="badge">Archived</span>
+      <% else %>
+        <span class="badge badge-<%= score_tone(assessment&.overall_score) %>"><%= assessment&.grade || "—" %></span>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="repo-card-body">
+    <div class="score-inline">
+      <span class="mono score-number-sm"><%= assessment&.overall_score || "—" %></span>
+      <span class="score-bar tone-<%= score_tone(assessment&.overall_score) %>">
+        <span style="width: <%= assessment&.overall_score || 0 %>%"></span>
+      </span>
+    </div>
+    <span class="badge badge-<%= status_tone(assessment&.status) %>"><%= assessment ? score_label(assessment.overall_score) : "Pending" %></span>
+  </div>
+
+  <div class="repo-card-footer">
+    <% if repository.language.present? %>
+      <span class="repo-language"><span class="language-dot"></span><%= repository.language %></span>
+    <% end %>
+    <span>★ <%= number_with_delimiter(repository.stargazers_count.to_i) %></span>
+    <span class="spacer"></span>
+    <span><%= repository.synced_at ? "Synced #{relative_time(repository.synced_at)}" : "Awaiting first sync" %></span>
+  </div>
+<% end %>

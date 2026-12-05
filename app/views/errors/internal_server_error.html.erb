@@ -1,0 +1,12 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Something went wrong — Forgeboard" %>
+<div class="error-page">
+  <div>
+    <div class="error-code">FORGEBOARD / 500</div>
+    <h1>Something went wrong</h1>
+    <p>Forgeboard hit an unexpected error. The failure has been logged; no partial evidence is shown as a result.</p>
+    <div class="flex gap-2" style="justify-content: center;">
+      <%= link_to "← Back to Forgeboard", root_path, class: "btn btn-primary" %>
+    </div>
+  </div>
+</div>

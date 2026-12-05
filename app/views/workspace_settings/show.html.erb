@@ -1,0 +1,159 @@
+<% content_for :title, "Settings — #{@workspace.name}" %>
+<% content_for :breadcrumb, "Settings" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Workspace settings</div>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-subtitle">Connection policy, webhook configuration, and the evidence delivery log for <%= @workspace.name %>.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Overview", workspace_path(@workspace), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">Workspace</h2></div>
+    <div class="panel-body">
+      <%= form_with model: @workspace, url: workspace_settings_path(@workspace), method: :patch, class: "form-grid" do |form| %>
+        <% if @workspace.errors.any? %>
+          <div class="form-errors" role="alert"><ul style="margin: 0; padding-left: 16px;"><% @workspace.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul></div>
+        <% end %>
+        <div class="field">
+          <%= form.label :name, "Workspace name" %>
+          <%= form.text_field :name, required: true, maxlength: 80, class: "input" %>
+        </div>
+        <div class="field">
+          <label>Workspace slug</label>
+          <div class="input mono" style="color: var(--faint);"><%= @workspace.slug %></div>
+          <span class="hint">Slugs are stable. URLs use this identifier.</span>
+        </div>
+        <div class="form-actions"><%= form.submit "Save workspace", class: "btn btn-primary btn-sm" %></div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><h2 class="panel-title">GitHub connection</h2></div>
+    <div class="panel-body">
+      <% if Current.user.github_connected? %>
+        <div class="flex items-center gap-2">
+          <span class="avatar"><%= user_initials(Current.user.github_login) %></span>
+          <div>
+            <div class="small strong mono">@<%= Current.user.github_login %></div>
+            <div class="tiny faint">Connected <%= Current.user.github_connected_at ? relative_time(Current.user.github_connected_at) : "recently" %></div>
+          </div>
+          <span class="badge badge-positive ml-auto">Connected</span>
+        </div>
+        <p class="small muted mt-3">Private repositories you can access are available. Your token is encrypted at rest and used only for GitHub API requests you initiate.</p>
+        <%= button_to "Disconnect GitHub", disconnect_github_path, method: :delete, data: { turbo_confirm: "Disconnect GitHub? Private repository syncs will stop unless an instance token is configured." }, class: "btn btn-danger btn-sm" %>
+      <% else %>
+        <span class="badge badge-warning">Not connected</span>
+        <p class="small muted mt-3">GitHub OAuth is optional. Public repositories work without it. Connecting enables private repositories and authenticated rate limits.</p>
+        <% if Github::OauthClient.configured? %>
+          <%= link_to "Connect GitHub", github_oauth_path, class: "btn btn-ghost btn-sm" %>
+        <% else %>
+          <p class="tiny faint">OAuth is not configured on this instance. Set <span class="code-inline">GITHUB_CLIENT_ID</span> and <span class="code-inline">GITHUB_CLIENT_SECRET</span> to enable it.</p>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-4">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title">GitHub webhooks</h2>
+      <p class="panel-subtitle">Signed deliveries create a targeted sync. Forgeboard verifies the HMAC signature and deduplicates by delivery ID.</p>
+    </div>
+    <% if @per_repository_secrets %>
+      <span class="badge badge-positive ml-auto">Workspace secret configured</span>
+    <% elsif @global_webhook_secret %>
+      <span class="badge badge-good ml-auto">Instance secret configured</span>
+    <% else %>
+      <span class="badge badge-warning ml-auto">No secret configured</span>
+    <% end %>
+  </div>
+  <div class="panel-body">
+    <div class="field mb-4">
+      <label>Payload URL</label>
+      <div class="copy-field" data-controller="clipboard">
+        <input class="input" readonly value="<%= @webhook_endpoint %>" aria-label="GitHub webhook payload URL">
+        <button type="button" class="btn btn-sm" data-clipboard-target="source" data-action="clipboard#copy">Copy</button>
+      </div>
+      <span class="hint">Use this URL for each repository. Content type: <span class="code-inline">application/json</span>. Events: pushes, releases, pull requests, workflow runs.</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Repository</th><th>Secret</th><th>Webhook endpoint</th><th></th></tr></thead>
+        <tbody>
+          <% @repositories.each do |repository| %>
+            <tr>
+              <td><strong class="small"><%= repository.name %></strong><div class="tiny faint mono"><%= repository.full_name %></div></td>
+              <td>
+                <% if repository.webhook_secret.present? %>
+                  <span class="badge badge-positive">Per-repository</span>
+                <% elsif @global_webhook_secret %>
+                  <span class="badge badge-good">Instance secret</span>
+                <% else %>
+                  <span class="badge badge-warning">Not configured</span>
+                <% end %>
+              </td>
+              <td class="tiny muted-cell">GitHub repository → Settings → Webhooks</td>
+              <td class="text-right"><%= link_to "Open", workspace_repository_path(@workspace, repository), class: "btn btn-ghost btn-sm" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex items-center gap-3 wrap mt-4">
+      <%= button_to "Generate a workspace webhook secret", workspace_regenerate_webhook_secret_path(@workspace), method: :post, data: { turbo_confirm: "Replace the webhook secret for every repository in this workspace? Existing GitHub webhooks will stop verifying until you update them." }, class: "btn btn-ghost btn-sm" %>
+      <span class="tiny faint">Generates one secret for all connected repositories and shows it once.</span>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-4">
+  <div class="panel-header">
+    <h2 class="panel-title">Recent webhook deliveries</h2>
+    <span class="badge badge-neutral ml-auto"><%= @webhook_events.size %> recent</span>
+  </div>
+  <% if @webhook_events.any? %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Received</th><th>Event</th><th>Repository</th><th>Delivery</th><th>Status</th></tr></thead>
+        <tbody>
+          <% @webhook_events.each do |event| %>
+            <tr>
+              <td class="muted-cell small"><%= format_timestamp(event.received_at) %></td>
+              <td><span class="badge"><%= event.event %><%= ".#{event.action}" if event.action.present? %></span></td>
+              <td class="small mono"><%= event.repository_full_name || "unknown" %></td>
+              <td class="mono tiny faint"><%= event.delivery_id.first(16) %>…</td>
+              <td><span class="badge badge-<%= status_tone(event.status) %>"><%= event.status %></span></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="empty-state" style="padding: 30px;">
+      <p class="small muted mb-0">No webhook deliveries have been received. Configure the endpoint in GitHub to start the feed.</p>
+    </div>
+  <% end %>
+</div>
+
+<div class="panel mt-4">
+  <div class="panel-header"><h2 class="panel-title">Isolated execution policy</h2><span class="badge ml-auto">Instance-level</span></div>
+  <div class="panel-body">
+    <div class="kv">
+      <dt>Execution</dt><dd><span class="badge badge-<%= Reproducibility::Sandbox.execution_enabled? ? "positive" : "warning" %>"><%= Reproducibility::Sandbox.execution_enabled? ? "Enabled" : "Disabled" %></span></dd>
+      <dt>Allowlist</dt><dd class="mono tiny"><%= ENV["FORGEBOARD_REPRO_ALLOWED_REPOS"].presence || "Not configured" %></dd>
+      <dt>Container image</dt><dd class="mono tiny"><%= Reproducibility::Sandbox.new.image %></dd>
+      <dt>Network</dt><dd class="mono tiny"><%= Reproducibility::Sandbox.new.network %></dd>
+    </div>
+    <p class="tiny faint mt-3 mb-0">These controls are environment variables for the worker process. Changing them requires a restart. Inspection works without them.</p>
+  </div>
+</div>

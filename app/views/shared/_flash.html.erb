@@ -1,0 +1,9 @@
+<% if flash.any? %>
+  <div class="flash-stack" role="status" aria-live="polite">
+    <% flash.each do |type, message| %>
+      <% next if message.blank? %>
+      <div class="flash flash-<%= type.to_s == "notice" ? "notice" : (type.to_s == "alert" ? "alert" : "info") %>"><%= message %></div>
+    <% end %>
+  </div>
+<% end %>
+<%= render "shared/webhook_secret_modal" if flash[:webhook_secret].present? %>

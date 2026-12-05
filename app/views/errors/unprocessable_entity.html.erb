@@ -1,0 +1,12 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Request could not be processed — Forgeboard" %>
+<div class="error-page">
+  <div>
+    <div class="error-code">FORGEBOARD / 422</div>
+    <h1>Request could not be processed</h1>
+    <p>Something about the request was not valid. Go back and try again.</p>
+    <div class="flex gap-2" style="justify-content: center;">
+      <%= link_to "← Back to Forgeboard", root_path, class: "btn btn-primary" %>
+    </div>
+  </div>
+</div>

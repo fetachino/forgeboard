@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Wait for PostgreSQL before booting anything that needs the database.
+if [[ "${WAIT_FOR_DB:-1}" == "1" ]]; then
+  echo "Waiting for database at ${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}..."
+  for attempt in $(seq 1 60); do
+    if ./bin/rails runner "ActiveRecord::Base.connection.select_value('SELECT 1')" >/dev/null 2>&1; then
+      echo "Database is available."
+      break
+    fi
+    if [[ "$attempt" == "60" ]]; then
+      echo "Database did not become available in time." >&2
+      exit 1
+    fi
+    sleep 2
+  done
+fi
+
+if [[ "${*}" == "./bin/rails server -b 0.0.0.0" && "${SKIP_DB_PREPARE:-0}" != "1" ]]; then
+  echo "Preparing database..."
+  ./bin/rails db:prepare
+fi
+
+exec "$@"

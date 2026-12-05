@@ -1,0 +1,344 @@
+<% content_for :title, "#{@repository.full_name} — Forgeboard" %>
+<% content_for :breadcrumb, @repository.name %>
+<% counts = @snapshot&.payload&.fetch("counts", {}) || {} %>
+<% tree = @snapshot&.payload&.fetch("tree", {}) || {} %>
+
+<div class="page-head">
+  <div class="flex items-start gap-3">
+    <span class="repo-avatar" style="width: 40px; height: 40px; margin-top: 2px;" aria-hidden="true"><%= @repository.owner_login.first(2).upcase %></span>
+    <div>
+      <div class="page-kicker">Repository overview</div>
+      <h1 class="page-title"><%= @repository.name %></h1>
+      <p class="page-subtitle flex items-center gap-2 wrap">
+        <a href="<%= @repository.github_url %>" target="_blank" rel="noreferrer" class="link mono"><%= @repository.full_name %></a>
+        <span class="badge"><%= @repository.private? ? "Private" : "Public" %></span>
+        <% if @repository.archived? %><span class="badge badge-warning">Archived</span><% end %>
+        <% if @repository.fork? %><span class="badge">Fork</span><% end %>
+        <% if @repository.language.present? %><span class="repo-language"><span class="language-dot"></span><%= @repository.language %></span><% end %>
+      </p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <%= button_to "Refresh", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-ghost" %>
+    <%= link_to "Verification", workspace_repository_verification_runs_path(@workspace, @repository), class: "btn btn-ghost" %>
+    <a href="<%= @repository.github_url %>" target="_blank" rel="noreferrer" class="btn btn-primary">Open on GitHub ↗</a>
+  </div>
+</div>
+
+<% if @repository.sync_failed? %>
+  <div class="alert alert-danger mb-4" role="alert">
+    <strong>Sync failed.</strong> <%= @repository.sync_error.presence || "GitHub did not return the expected data." %>
+    <div class="mt-2"><%= button_to "Retry sync", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-danger btn-sm" %></div>
+  </div>
+<% elsif @repository.analysis_failed? %>
+  <div class="alert alert-danger mb-4" role="alert">
+    <strong>Analysis failed.</strong> <%= @repository.analysis_error.presence || "The stored snapshot could not be scored." %>
+  </div>
+<% end %>
+
+<% if @syncing %>
+  <div class="alert alert-info mb-4 flex items-center gap-2" data-controller="poll" data-poll-url-value="<%= status_workspace_repository_path(@workspace, @repository) %>" data-poll-interval-value="4000">
+    <span class="status-dot live"></span>
+    <span><strong><%= @repository.sync_in_progress? ? "Sync in progress" : "Analysis in progress" %>.</strong> GitHub evidence is being collected. This page will reload when it is done.</span>
+    <span class="ml-auto mono tiny" data-poll-target="status"><%= @repository.sync_in_progress? ? @repository.sync_status : @repository.analysis_status %></span>
+  </div>
+<% end %>
+
+<div class="grid grid-sidebar">
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Health assessment</h2>
+          <p class="panel-subtitle">Methodology v<%= @assessment&.methodology_version || Health::Methodology::VERSION %> · deterministic rules</p>
+        </div>
+        <div class="panel-actions">
+          <% if @assessment %>
+            <%= link_to "Full evidence →", workspace_repository_health_path(@workspace, @repository), class: "btn btn-ghost btn-sm" %>
+          <% end %>
+        </div>
+      </div>
+
+      <% if @assessment %>
+        <div class="panel-body">
+          <div class="score-hero">
+            <div class="score-ring" style="<%= score_ring_style(@assessment.overall_score) %>" role="img" aria-label="Overall health score <%= @assessment.overall_score %> out of 100">
+              <div class="score-ring-inner">
+                <span class="score-number"><%= @assessment.overall_score %></span>
+                <span class="score-denom">/ 100</span>
+              </div>
+            </div>
+            <div style="min-width: 0;">
+              <div class="flex items-center gap-2 wrap">
+                <span class="score-grade"><%= @assessment.grade %></span>
+                <span class="badge badge-<%= status_tone(@assessment.status) %>"><%= status_label(@assessment.status) %></span>
+                <% if @assessment.verified? %><span class="badge badge-verified">Execution verified</span><% end %>
+              </div>
+              <p class="score-caption mt-2" style="margin-bottom: 6px;"><strong><%= score_label(@assessment.overall_score) %></strong> · <%= @assessment.coverage %>% of the methodology's weight measured.</p>
+              <p class="tiny faint" style="margin: 0;">Computed <%= relative_time(@assessment.computed_at) %> · <%= @assessment.confidence.humanize %> confidence</p>
+              <div class="provenance-legend mt-2">
+                <%= render "shared/provenance_badge", source: "github" %>
+                <%= render "shared/provenance_badge", source: "forgeboard" %>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% else %>
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">◎</div>
+          <h2 class="empty-title"><%= @syncing ? "Assessment in progress" : "No assessment yet" %></h2>
+          <p class="empty-text"><%= @syncing ? "The first snapshot is being collected. The score appears once the assessment job finishes." : "Forgeboard needs a successful sync before it can score this repository." %></p>
+          <% unless @syncing %>
+            <%= button_to "Start a sync", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-primary btn-sm" %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="stat-grid mt-4">
+      <div class="stat">
+        <div class="stat-label">Stars</div>
+        <div class="stat-value"><%= number_with_delimiter(@repository.stargazers_count) %></div>
+        <div class="stat-meta">From GitHub</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Open issues</div>
+        <div class="stat-value"><%= number_with_delimiter(counts["open_issues"] || @repository.open_issues_count) %></div>
+        <div class="stat-meta"><%= counts["counts_approximate"] ? "Approximate" : "GitHub search" %></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Commits / 90d</div>
+        <div class="stat-value"><%= number_with_delimiter(counts["commits_last_90_days"].to_i) %></div>
+        <div class="stat-meta">Latest 40 commits</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">CI success</div>
+        <div class="stat-value"><%= counts["ci_success_rate"].present? ? number_to_percentage(counts["ci_success_rate"], precision: 0) : "—" %></div>
+        <div class="stat-meta"><%= counts["completed_workflow_runs"].to_i %> completed runs</div>
+      </div>
+    </div>
+
+    <% if @assessment %>
+      <div class="panel mt-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Category scores</h2>
+          <span class="badge badge-neutral ml-auto">Weights renormalize when data is missing</span>
+        </div>
+        <div class="category-list">
+          <% @assessment.categories.each do |category| %>
+            <% score = category["score"] %>
+            <div class="category-row">
+              <div class="category-key">
+                <span class="category-icon" aria-hidden="true"><%= category_icon(category["key"]) %></span>
+                <div>
+                  <div class="category-name"><%= category["label"] %></div>
+                  <div class="category-weight"><%= category["weight"] %> points · <%= category["availability"] == "unavailable" ? "unavailable" : category["status"] %></div>
+                </div>
+              </div>
+              <div class="category-score">
+                <%= score || "—" %><span class="faint" style="font-size: 10px;"> /100</span>
+              </div>
+              <div class="category-bar">
+                <div class="score-bar tone-<%= score_tone(score) %>"><span style="width: <%= score || 0 %>%"></span></div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+        <div class="panel-footer">
+          <%= link_to "Open the evidence for every category →", workspace_repository_health_path(@workspace, @repository), class: "link small" %>
+        </div>
+      </div>
+    <% end %>
+
+    <div class="grid grid-2 mt-4">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Recent commits</h2>
+          <span class="badge badge-github ml-auto">From GitHub</span>
+        </div>
+        <div class="panel-body-tight">
+          <% if @commits.any? %>
+            <div class="table-wrap">
+              <table class="table">
+                <tbody>
+                  <% @commits.each do |commit| %>
+                    <tr>
+                      <td>
+                        <a href="<%= commit.html_url %>" target="_blank" rel="noreferrer" class="strong small"><%= commit.summary_line %></a>
+                        <div class="tiny faint mono"><%= commit.short_sha %> · <%= commit.author_login.presence || commit.author_name.presence || "unknown" %> · <%= relative_time(commit.committed_at) %></div>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% else %>
+            <div class="empty-state" style="padding: 28px;"><p class="small muted mb-0">No commits were returned.</p></div>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Workflow runs</h2>
+          <span class="badge badge-github ml-auto">GitHub Actions</span>
+        </div>
+        <div class="panel-body-tight">
+          <% if @workflow_runs.any? %>
+            <div class="table-wrap">
+              <table class="table">
+                <tbody>
+                  <% @workflow_runs.each do |run| %>
+                    <tr>
+                      <td>
+                        <a href="<%= run.html_url %>" target="_blank" rel="noreferrer" class="strong small"><%= run.name.presence || "Workflow" %></a>
+                        <div class="tiny faint"><%= run.branch.presence || "unknown branch" %> · <%= relative_time(run.run_started_at) %></div>
+                      </td>
+                      <td class="text-right"><span class="badge badge-<%= status_tone(run.conclusion) %>"><%= run.conclusion.presence || run.status %></span></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% else %>
+            <div class="empty-state" style="padding: 28px;"><p class="small muted mb-0">No completed workflow runs were returned.</p></div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2 mt-4">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Releases</h2>
+          <span class="badge badge-github ml-auto">From GitHub</span>
+        </div>
+        <div class="panel-body-tight">
+          <% if @releases.any? %>
+            <div class="table-wrap">
+              <table class="table">
+                <tbody>
+                  <% @releases.each do |release| %>
+                    <tr>
+                      <td>
+                        <a href="<%= release.html_url %>" target="_blank" rel="noreferrer" class="strong small mono"><%= release.tag_name %></a>
+                        <div class="tiny faint"><%= release.name.presence || "Release" %> · <%= release.published_at ? relative_time(release.published_at) : "unpublished" %></div>
+                      </td>
+                      <td class="text-right"><span class="badge"><%= release.prerelease? ? "Prerelease" : "Release" %></span></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% else %>
+            <div class="empty-state" style="padding: 28px;"><p class="small muted mb-0">No published releases were returned.</p></div>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Open pull requests</h2>
+          <span class="badge badge-github ml-auto">From GitHub</span>
+        </div>
+        <div class="panel-body-tight">
+          <% if @open_pull_requests.any? %>
+            <div class="table-wrap">
+              <table class="table">
+                <tbody>
+                  <% @open_pull_requests.each do |pull| %>
+                    <tr>
+                      <td>
+                        <a href="<%= pull.html_url %>" target="_blank" rel="noreferrer" class="strong small">#<%= pull.number %> <%= pull.title %></a>
+                        <div class="tiny faint">@<%= pull.author_login.presence || "unknown" %> · updated <%= relative_time(pull.github_updated_at) %></div>
+                      </td>
+                      <td class="text-right"><span class="badge badge-<%= pull.draft? ? "neutral" : "good" %>"><%= pull.draft? ? "Draft" : "Open" %></span></td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% else %>
+            <div class="empty-state" style="padding: 28px;"><p class="small muted mb-0">No open pull requests were returned.</p></div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Reproducibility</h2>
+        <% if @latest_verification %>
+          <span class="badge badge-<%= status_tone(@latest_verification.outcome) %> ml-auto"><%= @latest_verification.outcome_label %></span>
+        <% else %>
+          <span class="badge ml-auto">Not run</span>
+        <% end %>
+      </div>
+      <div class="panel-body">
+        <% if @latest_verification %>
+          <p class="small muted" style="margin-top: 0;"><%= @latest_verification.summary.presence || "No summary was recorded." %></p>
+          <div class="kv">
+            <dt>Mode</dt><dd><%= @latest_verification.mode.humanize %></dd>
+            <dt>Finished</dt><dd><%= @latest_verification.finished_at ? relative_time(@latest_verification.finished_at) : "—" %></dd>
+            <dt>Checks</dt><dd><%= @latest_verification.checks_passed %> passed · <%= @latest_verification.checks_failed %> failed · <%= @latest_verification.checks_unavailable %> unavailable</dd>
+          </div>
+          <div class="mt-3">
+            <%= link_to "View verification →", workspace_repository_verification_run_path(@workspace, @repository, @latest_verification), class: "btn btn-ghost btn-sm btn-block" %>
+          </div>
+        <% else %>
+          <p class="small muted" style="margin-top: 0;">No verification has been run. Inspection can check whether the ingredients exist; it cannot prove the project builds.</p>
+        <% end %>
+        <div class="mt-3">
+          <%= link_to "+ Run verification", workspace_repository_verification_runs_path(@workspace, @repository), class: "btn btn-primary btn-sm btn-block" %>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">Repository facts</h2></div>
+      <div class="panel-body">
+        <dl class="kv">
+          <dt>Default branch</dt><dd class="mono"><%= @repository.default_branch.presence || "—" %></dd>
+          <dt>License</dt><dd><%= @repository.license_name.presence || @repository.license_key.presence || "Not declared" %></dd>
+          <dt>Created</dt><dd><%= format_date(@repository.github_created_at) %></dd>
+          <dt>Last push</dt><dd><%= @repository.pushed_at ? relative_time(@repository.pushed_at) : "—" %></dd>
+          <dt>Size</dt><dd><%= @repository.size_kb ? "#{number_with_delimiter(@repository.size_kb)} KB" : "—" %></dd>
+          <dt>Forks</dt><dd><%= number_with_delimiter(@repository.forks_count) %></dd>
+          <dt>Watchers</dt><dd><%= number_with_delimiter(@repository.watchers_count) %></dd>
+          <dt>Tests detected</dt><dd><%= tree["test_file_count"].to_i %> test files</dd>
+          <dt>Docs files</dt><dd><%= tree["docs_file_count"].to_i %></dd>
+        </dl>
+        <% if @repository.topics.any? %>
+          <div class="divider"></div>
+          <div class="flex gap-1 wrap">
+            <% @repository.topics.first(8).each do |topic| %><span class="badge"><%= topic %></span><% end %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">Webhooks</h2></div>
+      <div class="panel-body">
+        <% if @repository.webhook_secret_configured? %>
+          <span class="badge badge-positive">Secret configured</span>
+          <p class="tiny faint mt-2 mb-0">Signed deliveries can trigger a targeted re-sync. Configure the endpoint in workspace settings.</p>
+        <% else %>
+          <span class="badge badge-warning">Not configured</span>
+          <p class="tiny faint mt-2 mb-0">Manual refresh and scheduled syncs still work. Add a webhook secret in settings for push-driven updates.</p>
+        <% end %>
+        <div class="mt-3"><%= link_to "Webhook settings →", workspace_settings_path(@workspace), class: "link small" %></div>
+      </div>
+    </div>
+
+    <div class="panel mt-4" style="border-color: rgba(255, 123, 123, 0.22);">
+      <div class="panel-header"><h2 class="panel-title" style="color: #ffb3b3;">Remove repository</h2></div>
+      <div class="panel-body">
+        <p class="tiny faint" style="margin-top: 0;">This deletes Forgeboard's stored snapshots, assessments, and verification history for the repository. It does not change GitHub.</p>
+        <%= button_to "Remove from workspace", workspace_repository_path(@workspace, @repository), method: :delete, data: { turbo_confirm: "Remove #{@repository.full_name} from this workspace?" }, class: "btn btn-danger btn-sm btn-block" %>
+      </div>
+    </div>
+  </aside>
+</div>

@@ -1,0 +1,132 @@
+<% content_for :title, "Compare — #{@workspace.name}" %>
+<% content_for :breadcrumb, "Compare" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Project comparison</div>
+    <h1 class="page-title">Compare repositories</h1>
+    <p class="page-subtitle">Up to four projects side by side. Missing assessments and unavailable categories are shown as missing, not silently normalized away.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "+ Add repository", new_workspace_repository_path(@workspace), class: "btn btn-ghost" %>
+    <%= link_to "Repositories", workspace_repositories_path(@workspace), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="panel mb-4">
+  <div class="panel-header"><h2 class="panel-title">Select repositories</h2><span class="badge ml-auto">Max 4</span></div>
+  <div class="panel-body">
+    <%= form_with url: workspace_comparison_path(@workspace), method: :get, class: "form-grid" do |form| %>
+      <div class="flex gap-4 wrap">
+        <% @repositories.each do |repository| %>
+          <label class="checkbox-row" style="min-width: 210px;">
+            <input type="checkbox" name="ids[]" value="<%= repository.id %>" <%= "checked" if @selected.any? { |selected| selected.id == repository.id } %>>
+            <span><strong class="small"><%= repository.name %></strong><br><span class="tiny faint mono"><%= repository.full_name %></span></span>
+          </label>
+        <% end %>
+      </div>
+      <div class="form-actions">
+        <%= form.submit "Compare selected", class: "btn btn-primary btn-sm" %>
+        <% if @selected.size < @repositories.size %>
+          <%= link_to "Select all", workspace_comparison_path(@workspace), class: "btn btn-ghost btn-sm" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<% if @selected.empty? %>
+  <div class="panel">
+    <div class="empty-state">
+      <div class="empty-icon" aria-hidden="true">⇄</div>
+      <h2 class="empty-title">Nothing selected</h2>
+      <p class="empty-text">Choose at least one repository above. The comparison uses the latest stored assessment for each project.</p>
+    </div>
+  </div>
+<% else %>
+  <div class="grid grid-2">
+    <div class="panel">
+      <div class="panel-header"><h2 class="panel-title">Overall score</h2></div>
+      <div class="panel-body">
+        <div class="chart-wrap" style="height: <%= [160, @selected.size * 52].max %>px;" data-controller="chart" data-chart-type-value="bar" data-chart-label-value="Overall score" data-chart-labels-value="<%= @selected.map(&:name).to_json %>" data-chart-scores-value="<%= @selected.map { |repository| @assessments[repository]&.overall_score }.to_json %>" data-chart-colors-value="<%= @selected.map { |repository| score_tone(@assessments[repository]&.overall_score) == 'positive' ? '#3ddc97' : (score_tone(@assessments[repository]&.overall_score) == 'good' ? '#66aaff' : (score_tone(@assessments[repository]&.overall_score) == 'warning' ? '#f0b95b' : (score_tone(@assessments[repository]&.overall_score) == 'danger' ? '#ff7b7b' : '#5f7184'))) }.to_json %>">
+          <canvas data-chart-target="canvas" role="img" aria-label="Bar chart comparing repository health scores"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><h2 class="panel-title">Assessment coverage</h2></div>
+      <div class="panel-body">
+        <div class="flex" style="flex-direction: column; gap: 15px;">
+          <% @selected.each do |repository| %>
+            <% assessment = @assessments[repository] %>
+            <div>
+              <div class="flex items-center gap-2" style="margin-bottom: 5px;">
+                <strong class="small"><%= repository.name %></strong>
+                <span class="badge badge-<%= assessment ? status_tone(assessment.status) : "neutral" %> ml-auto"><%= assessment ? "#{assessment.coverage}% coverage" : "Not scored" %></span>
+              </div>
+              <div class="score-bar tone-<%= score_tone(assessment&.overall_score) %>"><span style="width: <%= assessment&.coverage || 0 %>%"></span></div>
+              <div class="tiny faint mt-1"><%= assessment ? "#{assessment.confidence.humanize} confidence · #{assessment.verified? ? "execution verified" : "no execution evidence"}" : "Sync and analyze this repository first" %></div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel mt-4">
+    <div class="panel-header">
+      <h2 class="panel-title">Category comparison</h2>
+      <span class="badge badge-neutral ml-auto">Latest assessment per repository</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <% @selected.each do |repository| %><th class="num"><%= repository.name %></th><% end %>
+            <th class="num">Weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @categories.each do |category| %>
+            <tr>
+              <td>
+                <span class="category-name"><%= category[:label] %></span>
+                <div class="tiny faint"><%= category[:weight] %> points</div>
+              </td>
+              <% @selected.each do |repository| %>
+                <% assessment = @assessments[repository] %>
+                <% score = assessment&.category_score(category[:key]) %>
+                <td class="num">
+                  <% if score.nil? %>
+                    <span class="faint">—</span>
+                  <% else %>
+                    <span class="badge badge-<%= score_tone(score) %>"><%= score %></span>
+                  <% end %>
+                </td>
+              <% end %>
+              <td class="num muted-cell"><%= category[:weight] %></td>
+            </tr>
+          <% end %>
+          <tr>
+            <td><strong>Overall</strong></td>
+            <% @selected.each do |repository| %>
+              <% assessment = @assessments[repository] %>
+              <td class="num"><strong><%= assessment ? "#{assessment.overall_score} · #{assessment.grade}" : "—" %></strong></td>
+            <% end %>
+            <td class="num muted-cell">100</td>
+          </tr>
+          <tr>
+            <td><strong>Verified</strong></td>
+            <% @selected.each do |repository| %>
+              <% assessment = @assessments[repository] %>
+              <td class="num"><%= assessment&.verified? ? "Yes" : "No" %></td>
+            <% end %>
+            <td class="num muted-cell">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>

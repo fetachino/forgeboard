@@ -1,0 +1,151 @@
+<% content_for :title, "Verification ##{@run.id} — #{@repository.full_name}" %>
+<% content_for :breadcrumb, "Verification ##{@run.id}" %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Verification run #<%= @run.id %></div>
+    <h1 class="page-title"><%= @run.outcome_label %></h1>
+    <p class="page-subtitle">
+      <span class="badge badge-<%= status_tone(@run.status) %>"><%= @run.status_label %></span>
+      <span class="badge"><%= @run.mode.humanize %></span>
+      <span class="muted small">Started <%= format_timestamp(@run.created_at) %> by <%= @run.initiated_by&.display_name || "System" %></span>
+    </p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Verification history", workspace_repository_verification_runs_path(@workspace, @repository), class: "btn btn-ghost" %>
+    <%= link_to "Repository", workspace_repository_path(@workspace, @repository), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<% unless @run.terminal? %>
+  <div class="alert alert-info mb-4 flex items-center gap-2" data-controller="poll" data-poll-url-value="<%= status_workspace_repository_verification_run_path(@workspace, @repository, @run) %>" data-poll-interval-value="2500">
+    <span class="status-dot live"></span>
+    <span>The run is <strong><%= @run.status %></strong>. This page will reload when it finishes.</span>
+  </div>
+<% end %>
+
+<% if @run.failed? || @run.error_message.present? %>
+  <div class="alert alert-danger mb-4" role="alert">
+    <strong>The verification did not complete.</strong> <%= @run.error_message.presence || @run.summary.presence || "No further detail was recorded." %>
+  </div>
+<% end %>
+
+<div class="grid grid-sidebar">
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Result</h2>
+        <span class="badge badge-<%= status_tone(@run.outcome) %> ml-auto"><%= @run.outcome_label %></span>
+      </div>
+      <div class="panel-body">
+        <p class="small muted" style="margin-top: 0;"><%= @run.summary.presence || "No summary was recorded." %></p>
+        <div class="stat-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+          <div class="stat">
+            <div class="stat-label">Passed</div>
+            <div class="stat-value" style="color: var(--accent);"><%= @run.checks_passed %></div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Failed</div>
+            <div class="stat-value" style="color: var(--red);"><%= @run.checks_failed %></div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Unavailable</div>
+            <div class="stat-value" style="color: var(--amber);"><%= @run.checks_unavailable %></div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Duration</div>
+            <div class="stat-value" style="font-size: 19px;"><%= @run.duration_ms ? duration_label(@run.duration_ms) : "—" %></div>
+          </div>
+        </div>
+        <div class="provenance-legend mt-3">
+          <%= render "shared/provenance_badge", source: "forgeboard" %>
+          <%= render "shared/provenance_badge", source: "verification" %>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">Steps</h2><span class="badge badge-neutral ml-auto"><%= @steps.size %></span></div>
+      <div class="panel-body">
+        <% if @steps.any? %>
+          <div class="flex" style="flex-direction: column; gap: 8px;">
+            <% @steps.each do |step| %>
+              <details class="disclosure" <%= "open" if step.failed? %>>
+                <summary>
+                  <span class="badge badge-<%= status_tone(step.status) %>"><%= step.status %></span>
+                  <strong class="small"><%= step.name %></strong>
+                  <span class="tiny faint"><%= step.kind.humanize %></span>
+                  <% if step.duration_ms %><span class="tiny faint mono ml-auto"><%= step.duration_label %></span><% end %>
+                  <span class="chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="disclosure-body">
+                  <% if step.command.present? %>
+                    <div class="sidebar-label" style="padding-left: 0;">Command</div>
+                    <pre class="command-output" style="margin-bottom: 10px;"><%= step.command %></pre>
+                  <% end %>
+                  <% if step.output.present? %>
+                    <div class="sidebar-label" style="padding-left: 0;">Output</div>
+                    <pre class="command-output"><%= step.output %></pre>
+                  <% else %>
+                    <p class="tiny faint">No output was captured for this step.</p>
+                  <% end %>
+                  <div class="evidence-meta mt-2">
+                    <% if step.exit_status %><span>exit <%= step.exit_status %></span><span class="evidence-dot"></span><% end %>
+                    <span><%= format_timestamp(step.finished_at || step.created_at) %></span>
+                    <% if step.details.present? %>
+                      <span class="evidence-dot"></span><span><%= step.details.map { |key, value| "#{key}: #{value}" }.join(" · ") %></span>
+                    <% end %>
+                  </div>
+                </div>
+              </details>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="small muted mb-0">No steps have been recorded yet.</p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <div class="panel-header"><h2 class="panel-title">Run details</h2></div>
+      <div class="panel-body">
+        <dl class="kv">
+          <dt>Status</dt><dd><%= @run.status_label %></dd>
+          <dt>Mode</dt><dd><%= @run.mode.humanize %></dd>
+          <dt>Commit</dt><dd class="mono"><%= @run.commit_sha&.first(12) || "—" %></dd>
+          <dt>Started</dt><dd><%= format_timestamp(@run.started_at) %></dd>
+          <dt>Finished</dt><dd><%= format_timestamp(@run.finished_at) %></dd>
+          <dt>Duration</dt><dd><%= @run.duration_ms ? duration_label(@run.duration_ms) : "—" %></dd>
+          <dt>Initiated by</dt><dd><%= @run.initiated_by&.display_name || "System" %></dd>
+        </dl>
+        <% if @run.configuration.present? %>
+          <div class="divider"></div>
+          <div class="sidebar-label" style="padding-left: 0;">Execution configuration</div>
+          <dl class="kv">
+            <% @run.configuration.each do |key, value| %>
+              <dt><%= key.to_s.humanize %></dt><dd class="mono tiny"><%= value.presence || "—" %></dd>
+            <% end %>
+          </dl>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header"><h2 class="panel-title">What this proves</h2></div>
+      <div class="panel-body">
+        <% if @run.outcome_verified? %>
+          <p class="small muted" style="margin-top: 0;">An isolated build/test command completed successfully at the recorded commit. That is execution evidence, not a guarantee for future commits or other environments.</p>
+        <% elsif @run.outcome_inspection_only? %>
+          <p class="small muted" style="margin-top: 0;">Forgeboard inspected the ingredients required to rebuild, but nothing was executed. This category is capped at 60.</p>
+        <% elsif @run.outcome_failed? %>
+          <p class="small muted" style="margin-top: 0;">Execution was attempted and failed. The failure is evidence and caps the reproducibility category at 55.</p>
+        <% else %>
+          <p class="small muted" style="margin-top: 0;">Execution was not available, so no passing claim is made. The category stays at inspection-only or unavailable.</p>
+        <% end %>
+        <%= link_to "Methodology →", methodology_path, class: "link small" %>
+      </div>
+    </div>
+  </aside>
+</div>

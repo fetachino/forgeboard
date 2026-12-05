@@ -1,0 +1,49 @@
+<% content_for :full_width, true %>
+<% content_for :title, "Create your workspace — Forgeboard" %>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-head">
+      <h1>Create your workspace</h1>
+      <p>Start with one repository. Add more when you are ready.</p>
+    </div>
+
+    <div class="form-panel">
+      <%= form_with model: @user, url: users_path, class: "form-grid" do |form| %>
+        <% if @user.errors.any? %>
+          <div class="form-errors" role="alert">
+            <strong>We could not create your account.</strong>
+            <ul>
+              <% @user.errors.full_messages.each do |message| %><li><%= message %></li><% end %>
+            </ul>
+          </div>
+        <% end %>
+
+        <div class="field">
+          <%= form.label :name, "Your name" %>
+          <%= form.text_field :name, required: true, autofocus: true, autocomplete: "name", placeholder: "Ada Lovelace", class: "input" %>
+        </div>
+        <div class="field">
+          <%= form.label :email_address, "Email address" %>
+          <%= form.email_field :email_address, required: true, autocomplete: "email", placeholder: "you@example.com", class: "input" %>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <%= form.label :password, "Password" %>
+            <%= form.password_field :password, required: true, autocomplete: "new-password", minlength: 10, maxlength: 72, placeholder: "10+ characters", class: "input" %>
+          </div>
+          <div class="field">
+            <%= form.label :password_confirmation, "Confirm password" %>
+            <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", minlength: 10, maxlength: 72, placeholder: "Repeat password", class: "input" %>
+          </div>
+        </div>
+        <p class="hint">Passwords are hashed with bcrypt. GitHub access is optional and can be connected later.</p>
+        <div class="form-actions">
+          <%= form.submit "Create workspace", class: "btn btn-primary btn-block" %>
+        </div>
+      <% end %>
+    </div>
+
+    <p class="auth-alt">Already have an account? <%= link_to "Sign in", new_session_path %></p>
+  </div>
+</div>
