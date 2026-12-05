@@ -1,4 +1,6 @@
 # Idempotent development seed data.
+return if Rails.env.test?
+
 #
 # The demo account is for local evaluation only. Set
 # FORGEBOARD_SEED_REPOSITORIES=true to add three real public repositories and
