@@ -41,6 +41,8 @@ It connects to public GitHub repositories, captures a point-in-time evidence sna
 
 A short walkthrough is available at [`docs/demo/forgeboard-demo.mp4`](docs/demo/forgeboard-demo.mp4).
 
+[![Demo walkthrough](docs/screenshots/demo-overview.png)](docs/demo/forgeboard-demo.mp4)
+
 ## Stack
 
 - Ruby 3.4.13 and Rails 8.1.4
