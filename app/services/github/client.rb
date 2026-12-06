@@ -42,6 +42,21 @@ module Github
       end
     end
 
+    Page = Struct.new(:items, :pages_fetched, :complete, :truncated, :total_items, keyword_init: true) do
+      def metadata
+        {
+          "items" => total_items,
+          "pages_fetched" => pages_fetched,
+          "complete" => complete,
+          "truncated" => truncated
+        }
+      end
+    end
+
+    MAX_PAGES = 6
+    MAX_ITEMS = 500
+    PER_PAGE = 100
+
     attr_reader :rate_limit
 
     def initialize(token: nil, connection: nil)
@@ -82,6 +97,33 @@ module Github
 
     def workflow_runs(full_name, per_page: 30)
       get("/repos/#{checked_full_name(full_name)}/actions/runs", per_page: per_page)
+    end
+
+    # Cursor-free REST pagination. GitHub exposes the next page through the
+    # Link header; Forgeboard follows it until the collection ends or a bounded
+    # window is reached, and reports which of those happened.
+    def commits_page(full_name, sha: nil, per_page: PER_PAGE, max_pages: 2)
+      params = { sha: sha, per_page: per_page }
+      paginate("/repos/#{checked_full_name(full_name)}/commits", params, max_pages: max_pages)
+    end
+
+    def releases_page(full_name, per_page: PER_PAGE, max_pages: 2)
+      paginate("/repos/#{checked_full_name(full_name)}/releases", { per_page: per_page }, max_pages: max_pages)
+    end
+
+    def pull_requests_page(full_name, state: "open", per_page: PER_PAGE, max_pages: 2)
+      paginate("/repos/#{checked_full_name(full_name)}/pulls", { state: state, per_page: per_page }, max_pages: max_pages)
+    end
+
+    def workflow_runs_page(full_name, per_page: PER_PAGE, max_pages: 2)
+      data = paginate("/repos/#{checked_full_name(full_name)}/actions/runs",
+                      { per_page: per_page }, max_pages: max_pages, collection_key: "workflow_runs")
+      data
+    end
+
+    def workflows_page(full_name, per_page: PER_PAGE, max_pages: 1)
+      paginate("/repos/#{checked_full_name(full_name)}/actions/workflows",
+               { per_page: per_page }, max_pages: max_pages, collection_key: "workflows")
     end
 
     def tree(full_name, ref:, recursive: true)
@@ -142,6 +184,54 @@ module Github
     end
 
     private
+
+      def paginate(path, params, max_pages:, collection_key: nil)
+        page = 1
+        pages_fetched = 0
+        items = []
+        complete = false
+        truncated = false
+
+        loop do
+          response = raw_get(path, params.merge(page: page, per_page: params[:per_page] || PER_PAGE))
+          body = handle(response)
+          page_items = if collection_key
+            body.is_a?(Hash) ? Array(body[collection_key]) : []
+          else
+            body.is_a?(Array) ? body : Array(body)
+          end
+          items.concat(page_items)
+          pages_fetched += 1
+          complete = !next_page?(response.headers)
+          break if complete || pages_fetched >= max_pages || items.size >= MAX_ITEMS
+
+          page += 1
+        end
+
+        if items.size > MAX_ITEMS
+          items = items.first(MAX_ITEMS)
+          truncated = true
+        end
+        truncated ||= !complete
+
+        Page.new(
+          items: items,
+          pages_fetched: pages_fetched,
+          complete: complete,
+          truncated: truncated,
+          total_items: items.size
+        )
+      rescue Faraday::TimeoutError, Faraday::ConnectionFailed, Faraday::SSLError => error
+        raise NetworkError.new(
+          "GitHub could not be reached (#{error.class.name.demodulize}).",
+          details: error.message
+        )
+      end
+
+      def next_page?(headers)
+        link = headers["link"].to_s
+        link.split(",").any? { |part| part.match?(/rel="?next"?/) }
+      end
 
       def build_connection
         Faraday.new(url: BASE_URL) do |connection|
@@ -237,11 +327,14 @@ module Github
         remaining = headers["x-ratelimit-remaining"]
         return if remaining.nil?
 
+        resource = headers["x-ratelimit-resource"].presence || "core"
+        return unless resource == "core"
+
         @rate_limit = {
           limit: headers["x-ratelimit-limit"]&.to_i,
           remaining: remaining.to_i,
           reset_at: rate_limit_reset(headers),
-          resource: headers["x-ratelimit-resource"]
+          resource: resource
         }
       end
 

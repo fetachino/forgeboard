@@ -60,6 +60,15 @@ module Webhooks
       end
 
       event.save!
+      repositories.map(&:workspace).uniq.each do |workspace|
+        WorkspaceUpdates.broadcast_event(
+          workspace,
+          title: "#{event_name.tr("_", " ").capitalize} webhook verified",
+          detail: "Delivery #{delivery_id} passed signature verification and is queued for processing.",
+          provenance: "github",
+          at: event.received_at
+        )
+      end
       ProcessGithubWebhookJob.perform_later(event.id) if event.pending?
 
       render json: { status: event.pending? ? "accepted" : "ignored" }, status: :accepted

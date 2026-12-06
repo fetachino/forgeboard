@@ -1,5 +1,5 @@
 class SyncRepositoryJob < ApplicationJob
-  queue_as :default
+  queue_as :sync
   limits_concurrency to: 1, key: ->(repository_id) { "repository-sync-#{repository_id}" }, duration: 15.minutes
 
   def perform(repository_id, trigger: "manual")
@@ -9,7 +9,31 @@ class SyncRepositoryJob < ApplicationJob
       return
     end
 
+    wait = Github::RateLimitBudget.wait_seconds
+    if wait.positive?
+      repository.update_columns(
+        sync_status: "queued",
+        sync_error: "GitHub API budget is reserved until #{wait.seconds.from_now.utc.iso8601}. The sync is deferred, not failed.",
+        updated_at: Time.current
+      )
+      self.class.set(wait: wait.seconds).perform_later(repository_id, trigger: trigger)
+      Rails.logger.info("[forgeboard] sync deferred repository=#{repository_id} wait=#{wait}s")
+      return
+    end
+
+    WorkspaceUpdates.broadcast_event(
+      repository.workspace,
+      title: "GitHub sync started",
+      detail: "Fetching paginated commits, releases, pull requests, workflows, lockfiles and policy evidence for #{repository.full_name}.",
+      provenance: "github"
+    )
     Repositories::Synchronizer.new(repository).call
+    WorkspaceUpdates.broadcast_event(
+      repository.workspace,
+      title: "GitHub sync completed",
+      detail: "#{repository.full_name} was refreshed at #{Time.current.utc.iso8601}. Analysis is running now.",
+      provenance: "github"
+    )
     AnalyzeRepositoryJob.perform_later(repository.id)
   rescue Github::Client::RateLimited => error
     repository&.update_columns(

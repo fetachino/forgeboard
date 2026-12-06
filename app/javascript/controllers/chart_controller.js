@@ -43,6 +43,7 @@ export default class extends Controller {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        indexAxis: isRadar ? undefined : "y",
         animation: { duration: 450 },
         layout: { padding: isRadar ? 10 : 0 },
         plugins: {
@@ -71,7 +72,6 @@ export default class extends Controller {
               }
             }
           : {
-              indexAxis: "y",
               x: { min: 0, max: 100, grid: { color: "rgba(255, 255, 255, 0.07)" }, ticks: { color: "#6d7d8f", font: { size: 10 } } },
               y: { grid: { display: false }, ticks: { color: "#c8d6e6", font: { size: 11 } } }
             }

@@ -146,14 +146,35 @@
 </div>
 
 <div class="panel mt-4">
+  <div class="panel-header"><h2 class="panel-title">Background processing</h2><span class="badge badge-github ml-auto">Solid Queue + Solid Cache</span></div>
+  <div class="panel-body">
+    <div class="kv">
+      <dt>Pending jobs</dt><dd><%= @queue_pending.nil? ? "Unavailable" : number_with_delimiter(@queue_pending) %></dd>
+      <dt>Failed executions</dt><dd><%= @queue_failed.nil? ? "Unavailable" : number_with_delimiter(@queue_failed) %></dd>
+      <dt>Recurring tasks</dt><dd><%= @queue_recurring.nil? ? "Unavailable" : number_with_delimiter(@queue_recurring) %></dd>
+      <dt>Queue pools</dt><dd class="mono tiny">analysis · sync/webhooks · verification · default</dd>
+      <dt>Cache</dt><dd class="mono tiny">PostgreSQL-backed, <%= number_to_human_size(ENV.fetch("SOLID_CACHE_MAX_SIZE", "512").to_i.megabytes) %> cap</dd>
+    </div>
+    <p class="tiny faint mt-3 mb-0">Worker threads and processes are tuned independently with <span class="code-inline">JOB_*_THREADS</span> and <span class="code-inline">JOB_*_PROCESSES</span>. Retention prunes old snapshots and processed webhook payloads daily. These bounds keep database-backed queues predictable; sustained high volume should still be capacity-tested.</p>
+  </div>
+</div>
+
+<% sandbox = Reproducibility::Sandbox.new %>
+<% sandbox_policy = sandbox.attestation %>
+<div class="panel mt-4">
   <div class="panel-header"><h2 class="panel-title">Isolated execution policy</h2><span class="badge ml-auto">Instance-level</span></div>
   <div class="panel-body">
     <div class="kv">
       <dt>Execution</dt><dd><span class="badge badge-<%= Reproducibility::Sandbox.execution_enabled? ? "positive" : "warning" %>"><%= Reproducibility::Sandbox.execution_enabled? ? "Enabled" : "Disabled" %></span></dd>
       <dt>Allowlist</dt><dd class="mono tiny"><%= ENV["FORGEBOARD_REPRO_ALLOWED_REPOS"].presence || "Not configured" %></dd>
-      <dt>Container image</dt><dd class="mono tiny"><%= Reproducibility::Sandbox.new.image %></dd>
-      <dt>Network</dt><dd class="mono tiny"><%= Reproducibility::Sandbox.new.network %></dd>
+      <dt>Container image</dt><dd class="mono tiny"><%= sandbox.image %></dd>
+      <dt>Runtime</dt><dd class="mono tiny"><%= sandbox_policy["runtime"] %><%= " · strong isolation" if sandbox_policy["strong_isolation"] %></dd>
+      <dt>Network</dt><dd class="mono tiny"><%= sandbox_policy["network"] %></dd>
+      <dt>Root filesystem</dt><dd class="mono tiny"><%= sandbox_policy["root_filesystem"] %></dd>
+      <dt>Run as</dt><dd class="mono tiny"><%= sandbox_policy["user"] %></dd>
+      <dt>Capabilities</dt><dd class="mono tiny"><%= sandbox_policy["capabilities"] %>; no-new-privileges</dd>
+      <dt>Limits</dt><dd class="mono tiny"><%= sandbox_policy["memory_limit"] %> memory · <%= sandbox_policy["cpu_limit"] %> CPU · <%= sandbox_policy["pids_limit"] %> PIDs</dd>
     </div>
-    <p class="tiny faint mt-3 mb-0">These controls are environment variables for the worker process. Changing them requires a restart. Inspection works without them.</p>
+    <p class="tiny faint mt-3 mb-0">Commands are allowlisted by the verification model, shell-control characters are rejected, and the workspace is the only writable mount. A gVisor or Kata runtime can be required with <span class="code-inline">FORGEBOARD_REPRO_REQUIRE_STRONG_ISOLATION=true</span>. These controls are environment variables for the worker process; changing them requires a restart. Inspection works without them.</p>
   </div>
 </div>

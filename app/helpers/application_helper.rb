@@ -21,9 +21,9 @@ module ApplicationHelper
     case status.to_s
     when "healthy", "verified", "completed", "passed", "processed", "positive", "success"
       "positive"
-    when "solid", "good", "inspection_only"
+    when "solid", "good", "inspection_only", "reviewed"
       "good"
-    when "needs_attention", "warning", "unavailable", "ignored", "queued"
+    when "needs_attention", "attention", "warning", "unavailable", "ignored", "queued", "partial"
       "warning"
     when "at_risk", "failed", "danger", "failure", "timed_out"
       "danger"

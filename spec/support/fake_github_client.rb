@@ -42,6 +42,26 @@ class FakeGithubClient
     }
   end
 
+  def commits_page(full_name, sha: nil, per_page: 100, max_pages: 2)
+    page(commits(full_name, sha: sha, per_page: per_page))
+  end
+
+  def releases_page(full_name, per_page: 100, max_pages: 2)
+    page(releases(full_name, per_page: per_page))
+  end
+
+  def pull_requests_page(full_name, state: "open", per_page: 100, max_pages: 2)
+    page(pull_requests(full_name, state: state, per_page: per_page))
+  end
+
+  def workflow_runs_page(full_name, per_page: 100, max_pages: 2)
+    page(workflow_runs(full_name, per_page: per_page)["workflow_runs"])
+  end
+
+  def workflows_page(full_name, per_page: 100, max_pages: 1)
+    page(workflows(full_name, per_page: per_page)["workflows"])
+  end
+
   def commits(full_name, sha: nil, per_page: 30)
     @calls << [ :commits, full_name ]
     [
@@ -117,4 +137,16 @@ class FakeGithubClient
   def vulnerability_alerts_enabled(full_name)
     true
   end
+
+  private
+
+    def page(items)
+      Github::Client::Page.new(
+        items: items,
+        pages_fetched: 1,
+        complete: true,
+        truncated: false,
+        total_items: items.size
+      )
+    end
 end

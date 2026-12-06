@@ -11,7 +11,7 @@ module Repositories
     MANIFEST_EXTENSIONS = %w[.gemspec .csproj .sln .fsproj].freeze
     LOCKFILE_BASENAMES = %w[
       Gemfile.lock package-lock.json yarn.lock pnpm-lock.yaml bun.lockb bun.lock
-      poetry.lock Pipfile.lock Cargo.lock go.sum composer.lock mix.lock
+      requirements.txt poetry.lock Pipfile.lock Cargo.lock go.sum composer.lock mix.lock
       gradle.lockfile uv.lock deno.lock
     ].freeze
     TEST_CONFIG_BASENAMES = %w[

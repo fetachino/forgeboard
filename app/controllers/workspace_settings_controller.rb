@@ -35,5 +35,12 @@ class WorkspaceSettingsController < ApplicationController
       @webhook_endpoint = github_webhook_url(host: request.host_with_port, protocol: request.protocol)
       @global_webhook_secret = ENV["GITHUB_WEBHOOK_SECRET"].present?
       @per_repository_secrets = @repositories.any? { |repository| repository.webhook_secret.present? }
+      @queue_pending = @queue_failed = @queue_recurring = nil
+      if defined?(SolidQueue::Job)
+        connection = SolidQueue::Job.connection
+        @queue_pending = SolidQueue::Job.where(finished_at: nil).count if connection.table_exists?("solid_queue_jobs")
+        @queue_failed = SolidQueue::FailedExecution.count if connection.table_exists?("solid_queue_failed_executions")
+        @queue_recurring = SolidQueue::RecurringTask.count if connection.table_exists?("solid_queue_recurring_tasks")
+      end
     end
 end

@@ -51,11 +51,23 @@ services:
       RAILS_ENV: production
       POSTGRES_HOST: db
       RAILS_LOG_TO_STDOUT: "1"
+      QUEUE_DB_POOL: ${QUEUE_DB_POOL:-10}
+      CACHE_DB_POOL: ${CACHE_DB_POOL:-10}
+      JOB_ANALYSIS_THREADS: ${JOB_ANALYSIS_THREADS:-2}
+      JOB_ANALYSIS_PROCESSES: ${JOB_ANALYSIS_PROCESSES:-1}
+      JOB_INGEST_THREADS: ${JOB_INGEST_THREADS:-2}
+      JOB_INGEST_PROCESSES: ${JOB_INGEST_PROCESSES:-1}
+      JOB_VERIFICATION_THREADS: ${JOB_VERIFICATION_THREADS:-1}
+      JOB_VERIFICATION_PROCESSES: ${JOB_VERIFICATION_PROCESSES:-1}
+      SOLID_QUEUE_BATCH_SIZE: ${SOLID_QUEUE_BATCH_SIZE:-1000}
+      SOLID_CACHE_MAX_SIZE: ${SOLID_CACHE_MAX_SIZE:-512}
+      FORGEBOARD_SNAPSHOT_KEEP: ${FORGEBOARD_SNAPSHOT_KEEP:-20}
     depends_on:
       db:
         condition: service_healthy
       web:
         condition: service_healthy
+    stop_grace_period: 60s
     command: ["./bin/jobs"]
 
 volumes:

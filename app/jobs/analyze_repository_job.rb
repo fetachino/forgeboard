@@ -1,5 +1,5 @@
 class AnalyzeRepositoryJob < ApplicationJob
-  queue_as :default
+  queue_as :analysis
   limits_concurrency to: 1, key: ->(repository_id) { "repository-analysis-#{repository_id}" }, duration: 10.minutes
 
   def perform(repository_id)
@@ -41,6 +41,12 @@ class AnalyzeRepositoryJob < ApplicationJob
       analysis_status: "completed",
       analysis_error: nil,
       last_analyzed_at: Time.current
+    )
+    WorkspaceUpdates.broadcast_event(
+      repository.workspace,
+      title: "Health assessment updated",
+      detail: "#{repository.full_name}: #{record.overall_score}/100 (#{record.grade}), #{record.confidence.humanize.downcase} confidence.",
+      provenance: "forgeboard"
     )
   rescue ActiveRecord::RecordNotFound
     Rails.logger.info("[forgeboard] repository #{repository_id} no longer exists; skipping analysis")

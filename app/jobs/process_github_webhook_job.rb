@@ -1,5 +1,5 @@
 class ProcessGithubWebhookJob < ApplicationJob
-  queue_as :default
+  queue_as :webhooks
   limits_concurrency to: 1, key: ->(event_id) { "github-webhook-#{event_id}" }, duration: 5.minutes
 
   def perform(event_id)
@@ -40,6 +40,15 @@ class ProcessGithubWebhookJob < ApplicationJob
       processed_at: Time.current,
       error_message: nil
     )
+    repositories.map(&:workspace).uniq.each do |workspace|
+      WorkspaceUpdates.broadcast_event(
+        workspace,
+        title: "#{event.event.tr("_", " ").capitalize} sync queued",
+        detail: "The periodic sync remains authoritative; this webhook shortened the wait for #{repositories.map(&:full_name).to_sentence}.",
+        provenance: "github",
+        at: event.processed_at
+      )
+    end
   rescue => error
     event&.update!(
       status: "failed",

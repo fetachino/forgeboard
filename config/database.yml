@@ -20,6 +20,7 @@ development:
   queue:
     <<: *default
     database: <%= ENV.fetch("POSTGRES_QUEUE_DB", "forgeboard_development_queue") %>
+    pool: <%= ENV.fetch("QUEUE_DB_POOL", 10) %>
     migrations_paths: db/queue_migrate
 
 test:
@@ -33,8 +34,10 @@ production:
   cache:
     <<: *primary_production
     database: <%= ENV.fetch("POSTGRES_CACHE_DB", "forgeboard_production_cache") %>
+    pool: <%= ENV.fetch("CACHE_DB_POOL", 10) %>
     migrations_paths: db/cache_migrate
   queue:
     <<: *primary_production
     database: <%= ENV.fetch("POSTGRES_QUEUE_DB", "forgeboard_production_queue") %>
+    pool: <%= ENV.fetch("QUEUE_DB_POOL", 10) %>
     migrations_paths: db/queue_migrate

@@ -1,5 +1,5 @@
 class ReproducibilityVerificationJob < ApplicationJob
-  queue_as :default
+  queue_as :verification
   limits_concurrency to: 1, key: ->(run_id) { "reproducibility-verification-#{run_id}" }, duration: 30.minutes
 
   def perform(run_id)

@@ -1,0 +1,169 @@
+<% content_for :title, "Security review — #{@repository.full_name}" %>
+<% content_for :breadcrumb, "Security review" %>
+<% checks = Array(@review["checks"]) %>
+<% counts = @review["severity_counts"] || {} %>
+<% workflow = @review["workflow"] || {} %>
+
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Supply-chain and repository policy</div>
+    <h1 class="page-title">Security review</h1>
+    <p class="page-subtitle">A token-independent review of public dependency, policy and workflow evidence for <strong><%= @repository.full_name %></strong>.</p>
+  </div>
+  <div class="page-actions">
+    <%= link_to "← Repository", workspace_repository_path(@workspace, @repository), class: "btn btn-ghost" %>
+    <%= button_to "Refresh evidence", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-primary" %>
+  </div>
+</div>
+
+<% if @review.blank? %>
+  <div class="panel">
+    <div class="empty-state">
+      <div class="empty-icon" aria-hidden="true">⛨</div>
+      <h2 class="empty-title">No security review yet</h2>
+      <p class="empty-text">The next successful repository sync will parse lockfiles, query public OSV advisories and review the GitHub Actions configuration.</p>
+    </div>
+  </div>
+<% else %>
+  <div class="grid grid-sidebar">
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Public security evidence</h2>
+            <p class="panel-subtitle">Review v<%= @review["version"] %> · checked <%= format_timestamp(Time.zone.parse(@review["checked_at"].to_s)) rescue "unknown" %></p>
+          </div>
+          <span class="badge badge-<%= status_tone(@review["status"]) %> ml-auto"><%= status_label(@review["status"]) %></span>
+        </div>
+        <div class="panel-body">
+          <div class="score-hero">
+            <div class="score-ring" style="<%= score_ring_style(@review["score"]) %>" role="img" aria-label="Security review score <%= @review["score"] || "unavailable" %> out of 100">
+              <div class="score-ring-inner">
+                <span class="score-number"><%= @review["score"] || "—" %></span>
+                <span class="score-denom"><%= @review["score"] ? "/ 100" : "no score" %></span>
+              </div>
+            </div>
+            <div style="min-width: 0;">
+              <div class="flex items-center gap-2 wrap">
+                <span class="score-grade"><%= @review["grade"] %></span>
+                <span class="badge"><%= pluralize(@review["packages_scanned"].to_i, "package") %> scanned</span>
+              </div>
+              <p class="score-caption mt-2" style="margin-bottom: 6px;"><%= @review["summary"] %></p>
+              <p class="tiny faint" style="margin: 0;"><%= @review["scope"] %></p>
+              <div class="provenance-legend mt-2">
+                <%= render "shared/provenance_badge", source: "github" %>
+                <%= render "shared/provenance_badge", source: "forgeboard" %>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Review checks</h2>
+          <span class="badge badge-neutral ml-auto">Deterministic policy</span>
+        </div>
+        <div class="panel-body-tight">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Check</th><th>Status</th><th>Evidence</th></tr></thead>
+              <tbody>
+                <% checks.each do |check| %>
+                  <tr>
+                    <td class="strong small">
+                      <div><%= check["label"] %></div>
+                      <% if check["role"] == "supplemental" %><div class="tiny faint">Context only · not scored</div><% end %>
+                    </td>
+                    <td><span class="badge badge-<%= status_tone(check["status"]) %>"><%= status_label(check["status"]) %></span></td>
+                    <td class="small muted"><%= check["detail"] %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header">
+          <h2 class="panel-title">Dependency advisories</h2>
+          <span class="badge badge-github ml-auto">OSV.dev</span>
+        </div>
+        <% vulnerabilities = Array(@review["vulnerabilities"]) %>
+        <% if vulnerabilities.any? %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Advisory</th><th>Package</th><th>Severity</th></tr></thead>
+              <tbody>
+                <% vulnerabilities.each do |vulnerability| %>
+                  <tr>
+                    <td>
+                      <a href="<%= vulnerability["url"] %>" target="_blank" rel="noreferrer" class="strong small mono"><%= vulnerability["id"] %></a>
+                      <div class="tiny faint"><%= vulnerability["summary"] %></div>
+                    </td>
+                    <td class="small mono"><%= vulnerability["package"] %> <span class="faint"><%= vulnerability["version"] %></span><div class="tiny faint"><%= vulnerability["manifest"] %></div></td>
+                    <td><span class="badge badge-<%= vulnerability["severity"].to_s.in?(%w[critical high]) ? "danger" : "warning" %>"><%= vulnerability["severity"].to_s.humanize %></span></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <div class="empty-state" style="padding: 28px;">
+            <p class="small muted mb-0"><%= @review["osv_errors"].present? ? "OSV lookup was unavailable; this is not evidence that the repository is clean." : "No public OSV advisories matched the parsed lockfiles." %></p>
+          </div>
+        <% end %>
+        <div class="panel-footer tiny faint">
+          Parsed: <%= Array(@review["parsed_files"]).to_sentence.presence || "none" %>.
+          <% if Array(@review["skipped_files"]).any? %>Skipped unsupported or empty lockfiles: <%= Array(@review["skipped_files"]).to_sentence %>.<% end %>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="panel">
+        <div class="panel-header"><h2 class="panel-title">Severity counts</h2></div>
+        <div class="panel-body">
+          <div class="kv">
+            <dt>Critical</dt><dd><%= counts["critical"].to_i %></dd>
+            <dt>High</dt><dd><%= counts["high"].to_i %></dd>
+            <dt>Medium</dt><dd><%= counts["medium"].to_i %></dd>
+            <dt>Low / unknown</dt><dd><%= counts["low"].to_i + counts["unknown"].to_i %></dd>
+            <dt>GitHub alerts visible</dt><dd><%= @review.dig("vulnerability_alerts", "visible") ? (@review.dig("vulnerability_alerts", "enabled") ? "Enabled" : "Disabled") : "Not visible to token" %></dd>
+          </div>
+          <p class="tiny faint mt-3 mb-0">GitHub alert state never changes the score. The OSV scan produces the same evidence without a token, so a token that cannot see alerts removes context rather than a category of finding.</p>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header"><h2 class="panel-title">Workflow hardening</h2><span class="badge badge-<%= status_tone(workflow["status"]) %> ml-auto"><%= status_label(workflow["status"]) %></span></div>
+        <div class="panel-body">
+          <p class="small muted" style="margin-top: 0;"><%= workflow["detail"] %></p>
+          <div class="kv">
+            <dt>Workflow files</dt><dd><%= workflow["files_reviewed"].to_i %></dd>
+            <dt>Tag-pinned actions</dt><dd><%= workflow["unpinned_actions"].to_i %></dd>
+            <dt>Broad permissions</dt><dd><%= Array(workflow["broad_permissions"]).size %></dd>
+            <dt>pull_request_target</dt><dd><%= Array(workflow["pull_request_target"]).size %></dd>
+          </div>
+          <% findings = Array(workflow["findings"]) %>
+          <% if findings.any? %>
+            <ul class="tiny muted mt-3" style="padding-left: 16px;">
+              <% findings.each do |finding| %>
+                <li class="mb-2"><strong><%= finding["title"] %></strong><br><%= finding["detail"] %></li>
+              <% end %>
+            </ul>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <div class="panel-header"><h2 class="panel-title">Scope and provenance</h2></div>
+        <div class="panel-body">
+          <p class="small muted" style="margin-top: 0;">This review reads the default branch's lockfiles and workflow configuration. It does not execute code, inspect secrets, or replace a professional application-security assessment.</p>
+          <p class="tiny faint mb-0">Snapshot: <%= @snapshot ? format_timestamp(@snapshot.captured_at) : "none" %>. Findings are reproducible from the stored snapshot.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+<% end %>

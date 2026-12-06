@@ -3,7 +3,7 @@ module Health
   # measured its weight is removed and the remaining weights are renormalized,
   # which is why coverage and confidence are reported alongside the score.
   module Methodology
-    VERSION = "1.0.0"
+    VERSION = "1.1.0"
 
     CATEGORIES = [
       {
@@ -51,8 +51,11 @@ module Health
         label: "Dependency maintenance",
         weight: 10,
         description: "Pinned dependency versions and automation that keeps dependencies current.",
-        inputs: [ "Manifests and lockfiles", "Dependabot or Renovate configuration", "Vulnerability alert availability" ],
-        limits: [ "GitHub vulnerability alerts require repository permission; an unavailable answer is reported as such." ]
+        inputs: [ "Manifests and lockfiles", "Dependabot or Renovate configuration", "Public OSV advisory scan", "Vulnerability alert availability" ],
+        limits: [
+          "Public advisories are matched by ecosystem, package and version; this is not a proof that the dependency graph is safe.",
+          "GitHub vulnerability alerts are supplemental and depend on repository permission; the public OSV scan does not."
+        ]
       },
       {
         key: "reproducibility",

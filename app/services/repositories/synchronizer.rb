@@ -60,23 +60,36 @@ module Repositories
 
         branch = repo["default_branch"].presence || "main"
 
-        commits = optional("commits") do
-          Array(@client.commits(@repository.full_name, sha: branch, per_page: 40))
-        end || []
-        releases = optional("releases") do
-          Array(@client.releases(@repository.full_name, per_page: 20))
-        end || []
-        pull_requests = optional("pull_requests") do
-          Array(@client.pull_requests(@repository.full_name, state: "open", per_page: 50))
-        end || []
-        workflow_runs = optional("workflow_runs") do
-          runs = @client.workflow_runs(@repository.full_name, per_page: 40)
-          runs.is_a?(Hash) ? Array(runs["workflow_runs"]) : []
-        end || []
-        workflows = optional("workflows") do
-          result = @client.workflows(@repository.full_name, per_page: 30)
-          result.is_a?(Hash) ? Array(result["workflows"]) : []
-        end || []
+        pagination = {}
+        commits_page = optional("commits") do
+          @client.commits_page(@repository.full_name, sha: branch, max_pages: 2)
+        end
+        pagination["commits"] = commits_page&.metadata
+        commits = commits_page&.items || []
+
+        releases_page = optional("releases") do
+          @client.releases_page(@repository.full_name, max_pages: 2)
+        end
+        pagination["releases"] = releases_page&.metadata
+        releases = releases_page&.items || []
+
+        pull_requests_page = optional("pull_requests") do
+          @client.pull_requests_page(@repository.full_name, state: "open", max_pages: 2)
+        end
+        pagination["pull_requests"] = pull_requests_page&.metadata
+        pull_requests = pull_requests_page&.items || []
+
+        workflow_runs_page = optional("workflow_runs") do
+          @client.workflow_runs_page(@repository.full_name, max_pages: 2)
+        end
+        pagination["workflow_runs"] = workflow_runs_page&.metadata
+        workflow_runs = workflow_runs_page&.items || []
+
+        workflows_page = optional("workflows") do
+          @client.workflows_page(@repository.full_name, max_pages: 1)
+        end
+        pagination["workflows"] = workflows_page&.metadata
+        workflows = workflows_page&.items || []
         tree = optional("tree") { @client.tree(@repository.full_name, ref: branch) }
         tree_entries = tree.is_a?(Hash) ? Array(tree["entries"]) : []
         tree_truncated = tree.is_a?(Hash) ? tree["truncated"] == true : true
@@ -110,6 +123,17 @@ module Repositories
         dependencies = Dependencies::Evidence.new(
           tree: tree_signals,
           security_alerts: security_alerts
+        ).call
+
+        lockfile_texts = Array(tree_signals["lockfiles"]).first(8).to_h do |path|
+          [ path, fetch_file(path, limit: 250_000) ]
+        end.compact
+        security_review = SecurityAudit::Review.new(
+          repository: @repository,
+          tree: tree_signals,
+          file_texts: lockfile_texts,
+          workflows: workflow_files,
+          vulnerability_alerts: security_alerts
         ).call
 
         open_issues = search_count("issue")
@@ -166,6 +190,8 @@ module Repositories
           "latest_workflow_conclusion" => parsed_runs.find { |run| run["status"] == "completed" }&.dig("conclusion")
         }
 
+        Github::RateLimitBudget.observe(@client.rate_limit)
+
         payload = {
           "fetched_at" => @now.utc.iso8601,
           "api_version" => "2022-11-28",
@@ -176,8 +202,10 @@ module Repositories
           "testing" => testing,
           "workflows" => workflows_data,
           "dependencies" => dependencies,
+          "security_review" => security_review,
           "availability" => @availability,
-          "rate_limit" => @client.rate_limit,
+          "pagination" => pagination,
+          "rate_limit" => (@client.rate_limit || {}).merge("budget" => Github::RateLimitBudget.status),
           "warnings" => @warnings
         }
 
@@ -185,6 +213,7 @@ module Repositories
           repo: repo,
           branch: branch,
           snapshot: payload,
+          pagination: pagination,
           commits: parsed_commits,
           releases: parsed_releases,
           pull_requests: parsed_pulls,
@@ -195,7 +224,8 @@ module Repositories
           documentation: documentation,
           testing: testing,
           workflows: workflows_data,
-          dependencies: dependencies
+          dependencies: dependencies,
+          security_review: security_review
         }
       end
 
@@ -211,8 +241,12 @@ module Repositories
         nil
       end
 
-      def fetch_file(path)
-        @client.file_text(@repository.full_name, path)
+      def fetch_file(path, limit: MAX_README_BYTES)
+        content = @client.file_text(@repository.full_name, path)
+        return content if content.nil? || content.bytesize <= limit
+
+        @warnings << "#{path} was truncated to #{limit} bytes for analysis."
+        content.byteslice(0, limit)
       rescue Github::Client::Forbidden => error
         @warnings << "Could not read #{path}: #{error.message}"
         nil

@@ -1,0 +1,14 @@
+<% cable_url = ENV["CABLE_DATABASE_URL"].presence ||
+  "postgresql://#{ENV.fetch("POSTGRES_USER", "forgeboard")}:#{ENV.fetch("POSTGRES_PASSWORD", "forgeboard")}@#{ENV.fetch("POSTGRES_HOST", "localhost")}:#{ENV.fetch("POSTGRES_PORT", "5432")}/#{ENV.fetch("POSTGRES_DB", "forgeboard_development")}" %>
+development:
+  adapter: postgresql
+  url: <%= cable_url %>
+  channel_prefix: forgeboard_development
+
+test:
+  adapter: test
+
+production:
+  adapter: postgresql
+  url: <%= cable_url %>
+  channel_prefix: forgeboard_production

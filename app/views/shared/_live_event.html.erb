@@ -1,0 +1,13 @@
+<div class="timeline-item live-event" id="live-event-<%= key %>">
+  <span class="timeline-dot <%= provenance %>"></span>
+  <div class="timeline-date"><%= format_timestamp(at) %></div>
+  <div class="timeline-title">
+    <% if url.present? %>
+      <%= link_to title, url, target: "_blank", rel: "noreferrer" %>
+    <% else %>
+      <%= title %>
+    <% end %>
+  </div>
+  <div class="timeline-detail"><%= detail %></div>
+  <div class="timeline-meta"><%= render "shared/provenance_badge", source: provenance %></div>
+</div>

@@ -26,6 +26,7 @@ Rails.application.routes.draw do
       get :status, on: :member
       post :refresh, on: :member
       resource :health, only: :show, controller: "health_assessments"
+      resource :security_review, only: :show, controller: "security_reviews"
       resource :timeline, only: :show, controller: "timelines"
       resources :verification_runs, path: "reproducibility", only: %i[index create show] do
         get :status, on: :member
@@ -35,6 +36,8 @@ Rails.application.routes.draw do
 
   # GitHub webhooks (signature verified, CSRF exempt)
   post "webhooks/github", to: "webhooks/github#create", as: :github_webhook, defaults: { format: :json }
+
+  mount ActionCable.server => "/cable"
 
   match "404", to: "errors#not_found", via: :all
   match "422", to: "errors#unprocessable_entity", via: :all

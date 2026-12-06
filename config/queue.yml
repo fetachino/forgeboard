@@ -1,12 +1,24 @@
 default: &default
   dispatchers:
-    - polling_interval: 1
-      batch_size: 500
+    - polling_interval: <%= ENV.fetch("SOLID_QUEUE_POLLING_INTERVAL", "0.5") %>
+      batch_size: <%= ENV.fetch("SOLID_QUEUE_BATCH_SIZE", "1000") %>
   workers:
-    - queues: "*"
-      threads: 3
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
-      polling_interval: 1
+    - queues: [ analysis ]
+      threads: <%= ENV.fetch("JOB_ANALYSIS_THREADS", "2") %>
+      processes: <%= ENV.fetch("JOB_ANALYSIS_PROCESSES", "1") %>
+      polling_interval: <%= ENV.fetch("SOLID_QUEUE_POLLING_INTERVAL", "0.5") %>
+    - queues: [ sync, webhooks ]
+      threads: <%= ENV.fetch("JOB_INGEST_THREADS", "2") %>
+      processes: <%= ENV.fetch("JOB_INGEST_PROCESSES", "1") %>
+      polling_interval: <%= ENV.fetch("SOLID_QUEUE_POLLING_INTERVAL", "0.5") %>
+    - queues: [ verification ]
+      threads: <%= ENV.fetch("JOB_VERIFICATION_THREADS", "1") %>
+      processes: <%= ENV.fetch("JOB_VERIFICATION_PROCESSES", "1") %>
+      polling_interval: <%= ENV.fetch("SOLID_QUEUE_POLLING_INTERVAL", "0.5") %>
+    - queues: [ default, mailers ]
+      threads: <%= ENV.fetch("JOB_DEFAULT_THREADS", "2") %>
+      processes: <%= ENV.fetch("JOB_DEFAULT_PROCESSES", "1") %>
+      polling_interval: <%= ENV.fetch("SOLID_QUEUE_POLLING_INTERVAL", "0.5") %>
 
 development:
   <<: *default

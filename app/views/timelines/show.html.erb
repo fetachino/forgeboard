@@ -1,5 +1,6 @@
 <% content_for :title, "Timeline — #{@repository.full_name}" %>
 <% content_for :breadcrumb, "Timeline" %>
+<%= turbo_stream_from @workspace, :updates %>
 
 <div class="page-head">
   <div>
@@ -10,6 +11,17 @@
   <div class="page-actions">
     <%= link_to "← Repository", workspace_repository_path(@workspace, @repository), class: "btn btn-ghost" %>
     <%= link_to "Health evidence", workspace_repository_health_path(@workspace, @repository), class: "btn btn-ghost" %>
+  </div>
+</div>
+
+<div class="panel mb-4">
+  <div class="panel-header">
+    <h2 class="panel-title">Live activity</h2>
+    <span class="badge badge-github ml-auto"><span class="status-dot live"></span> Streaming</span>
+  </div>
+  <div class="panel-body" style="max-height: 240px; overflow-y: auto;">
+    <div id="live-events" aria-live="polite"></div>
+    <p class="small muted mb-0">New verified webhook and sync events appear here without a reload.</p>
   </div>
 </div>
 

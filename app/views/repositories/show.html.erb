@@ -1,5 +1,6 @@
 <% content_for :title, "#{@repository.full_name} — Forgeboard" %>
 <% content_for :breadcrumb, @repository.name %>
+<%= turbo_stream_from @workspace, :updates %>
 <% counts = @snapshot&.payload&.fetch("counts", {}) || {} %>
 <% tree = @snapshot&.payload&.fetch("tree", {}) || {} %>
 
@@ -20,6 +21,7 @@
   </div>
   <div class="page-actions">
     <%= button_to "Refresh", refresh_workspace_repository_path(@workspace, @repository), method: :post, class: "btn btn-ghost" %>
+    <%= link_to "Security review", workspace_repository_security_review_path(@workspace, @repository), class: "btn btn-ghost" %>
     <%= link_to "Verification", workspace_repository_verification_runs_path(@workspace, @repository), class: "btn btn-ghost" %>
     <a href="<%= @repository.github_url %>" target="_blank" rel="noreferrer" class="btn btn-primary">Open on GitHub ↗</a>
   </div>
@@ -293,6 +295,77 @@
         <div class="mt-3">
           <%= link_to "+ Run verification", workspace_repository_verification_runs_path(@workspace, @repository), class: "btn btn-primary btn-sm btn-block" %>
         </div>
+      </div>
+    </div>
+
+    <% security = @snapshot&.payload&.fetch("security_review", {}) || {} %>
+    <div class="panel mt-4">
+      <div class="panel-header">
+        <h2 class="panel-title">Security review</h2>
+        <% if security.present? %>
+          <span class="badge badge-<%= status_tone(security["status"]) %> ml-auto"><%= status_label(security["status"]) %></span>
+        <% end %>
+      </div>
+      <div class="panel-body">
+        <% if security.present? %>
+          <div class="flex items-center gap-3">
+            <div class="score-ring" style="<%= score_ring_style(security["score"]) %>; width: 64px; height: 64px;" role="img" aria-label="Security review score <%= security["score"] %> out of 100">
+              <div class="score-ring-inner"><span class="score-number" style="font-size: 20px;"><%= security["score"] %></span></div>
+            </div>
+            <div>
+              <div class="strong small"><%= security["grade"] %> · <%= pluralize(security["packages_scanned"].to_i, "package") %> scanned</div>
+              <div class="tiny faint"><%= security["summary"] %></div>
+            </div>
+          </div>
+          <div class="mt-3">
+            <%= link_to "Open security evidence →", workspace_repository_security_review_path(@workspace, @repository), class: "btn btn-ghost btn-sm btn-block" %>
+          </div>
+        <% else %>
+          <p class="small muted" style="margin: 0;">The next sync will scan public lockfiles and GitHub workflow policy without requiring a token.</p>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Live activity</h2>
+          <p class="panel-subtitle">Webhook and sync events stream in over Turbo.</p>
+        </div>
+        <span class="badge badge-github ml-auto"><span class="status-dot live"></span> Live</span>
+      </div>
+      <div class="panel-body" style="max-height: 180px; overflow-y: auto;">
+        <div id="live-events" aria-live="polite"></div>
+        <p class="small muted mb-0" id="live-events-empty">Listening for verified GitHub webhooks and background syncs.</p>
+      </div>
+    </div>
+
+    <% pagination = @snapshot&.payload&.fetch("pagination", {}) || {} %>
+    <% budget = @snapshot&.payload&.dig("rate_limit", "budget") || {} %>
+    <div class="panel mt-4">
+      <div class="panel-header">
+        <h2 class="panel-title">Evidence window</h2>
+        <span class="badge badge-github ml-auto">GitHub REST</span>
+      </div>
+      <div class="panel-body">
+        <% if pagination.any? %>
+          <div class="kv">
+            <% pagination.each do |collection, metadata| %>
+              <dt class="capitalize"><%= collection.to_s.humanize %></dt>
+              <dd class="small">
+                <%= number_with_delimiter(metadata["items"].to_i) %> items ·
+                <%= metadata["pages_fetched"].to_i %> page<%= "s" if metadata["pages_fetched"].to_i != 1 %>
+                <span class="badge badge-<%= metadata["complete"] ? "positive" : "warning" %> ml-1"><%= metadata["complete"] ? "complete" : "bounded" %></span>
+              </dd>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="small muted" style="margin-top: 0;">This snapshot predates pagination metadata. Refresh to record how much of each collection was read.</p>
+        <% end %>
+        <% if budget.present? %>
+          <p class="tiny faint mt-3 mb-0">Rate budget observed: <%= budget["remaining"] %>/<%= budget["limit"] %> remaining<% if budget["reset_at"].present? %> · resets <%= format_timestamp(Time.zone.parse(budget["reset_at"].to_s)) rescue "unknown" %><% end %>.</p>
+        <% end %>
+        <p class="tiny faint mt-2 mb-0">Collections are read until GitHub's Link header ends or a bounded page/item window is reached. A bounded window is stored as incomplete evidence, not treated as the whole repository.</p>
       </div>
     </div>
 

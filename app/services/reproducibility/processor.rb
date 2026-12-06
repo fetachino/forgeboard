@@ -63,6 +63,7 @@ module Reproducibility
         configuration: {
           "image" => @sandbox.image,
           "network" => @sandbox.network,
+          "sandbox" => @sandbox.attestation,
           "build_command" => @run.build_command,
           "test_command" => @run.test_command
         }

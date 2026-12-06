@@ -15,6 +15,23 @@ RSpec.describe Github::Client do
     expect(client.rate_limit[:remaining]).to eq(4999)
   end
 
+  it "does not let the separate search quota overwrite the core budget" do
+    stub_request(:get, "#{base}/repos/acme/widgets")
+      .to_return(status: 200, headers: { "Content-Type" => "application/json", "X-RateLimit-Remaining" => "4321",
+                                         "X-RateLimit-Limit" => "5000", "X-RateLimit-Resource" => "core" },
+                 body: { full_name: "acme/widgets" }.to_json)
+    stub_request(:get, "#{base}/search/issues")
+      .with(query: hash_including("q" => "repo:acme/widgets is:issue is:open"))
+      .to_return(status: 200, headers: { "Content-Type" => "application/json", "X-RateLimit-Remaining" => "29",
+                                         "X-RateLimit-Limit" => "30", "X-RateLimit-Resource" => "search" },
+                 body: { total_count: 2 }.to_json)
+
+    client.repository("acme/widgets")
+    client.search_issue_count("acme/widgets")
+
+    expect(client.rate_limit).to include(remaining: 4321, limit: 5000, resource: "core")
+  end
+
   it "maps not found responses to NotFound" do
     stub_request(:get, "#{base}/repos/acme/missing").to_return(status: 404, body: { message: "Not Found" }.to_json)
 
@@ -76,5 +93,49 @@ RSpec.describe Github::Client do
 
   it "rejects invalid repository names before constructing a URL" do
     expect { client.repository("not a repo") }.to raise_error(ArgumentError)
+  end
+
+  it "follows GitHub Link headers across pages" do
+    stub_request(:get, "#{base}/repos/acme/widgets/commits")
+      .with(query: hash_including("page" => "1"))
+      .to_return(
+        status: 200,
+        headers: {
+          "Content-Type" => "application/json",
+          "Link" => "<#{base}/repos/acme/widgets/commits?page=2>; rel=\"next\""
+        },
+        body: [ { sha: "a" * 40 } ].to_json
+      )
+    stub_request(:get, "#{base}/repos/acme/widgets/commits")
+      .with(query: hash_including("page" => "2"))
+      .to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: [ { sha: "b" * 40 } ].to_json)
+
+    page = client.commits_page("acme/widgets", max_pages: 5)
+
+    expect(page.items.map { |item| item["sha"] }).to eq([ "a" * 40, "b" * 40 ])
+    expect(page.metadata).to eq("items" => 2, "pages_fetched" => 2, "complete" => true, "truncated" => false)
+  end
+
+  it "maps pagination network failures to NetworkError" do
+    stub_request(:get, "#{base}/repos/acme/widgets/commits").with(query: hash_including("page" => "1")).to_timeout
+
+    expect { client.commits_page("acme/widgets") }.to raise_error(Github::Client::NetworkError)
+  end
+
+  it "reports a bounded page window as incomplete" do
+    stub_request(:get, "#{base}/repos/acme/widgets/commits")
+      .with(query: hash_including("page" => "1"))
+      .to_return(
+        status: 200,
+        headers: {
+          "Content-Type" => "application/json",
+          "Link" => "<#{base}/repos/acme/widgets/commits?page=2>; rel=\"next\""
+        },
+        body: [ { sha: "a" * 40 } ].to_json
+      )
+
+    page = client.commits_page("acme/widgets", max_pages: 1)
+
+    expect(page.metadata).to include("pages_fetched" => 1, "complete" => false, "truncated" => true)
   end
 end

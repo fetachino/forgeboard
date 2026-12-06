@@ -1,5 +1,6 @@
 <% content_for :title, "#{@workspace.name} — Forgeboard" %>
 <% content_for :breadcrumb, "Overview" %>
+<%= turbo_stream_from @workspace, :updates %>
 
 <div class="page-head">
   <div>
@@ -79,6 +80,8 @@
           <span class="badge badge-github ml-auto">From GitHub</span>
         </div>
         <div class="panel-body">
+          <div id="live-events" aria-live="polite"></div>
+          <p class="tiny faint" id="live-events-hint"><span class="status-dot live"></span> Live webhook and sync events appear here as they arrive.</p>
           <% if @recent_events.any? %>
             <div class="timeline">
               <% @recent_events.each do |event| %>
